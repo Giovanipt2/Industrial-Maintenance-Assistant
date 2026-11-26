@@ -1,0 +1,10 @@
+item,nsn,unit,quantity,lead_time_days,source
+Antifreeze (MIL-A-46153),6850-00-181-7929,GL,0,10,WP 0022
+Cleaning cloth,7920-01-338-3329,EA,40,3,WP 0022
+Engine oil 10 (MIL-L-2104),9150-00-189-6727,QT,12,5,WP 0022
+Engine oil 15/40 (MIL-L-2104),9150-01-152-4117,QT,24,5,WP 0022
+Distilled water,6810-00-107-1510,GL,6,2,WP 0022
+Air cleaner element,,EA,4,7,WP 0014
+Fan belt,,EA,2,14,assumed (higher maintenance level)
+Battery,,EA,2,10,assumed (higher maintenance level)
+Battery charger fuse,,EA,5,7,assumed (higher maintenance level)
