@@ -1,10 +1,10 @@
-"""Shared pytest configuration: skip the tests marked ``ollama`` when Ollama is down."""
+"""Shared pytest configuration: skip tests whose Ollama server or search index is missing."""
 
 import urllib.request
 
 import pytest
 
-from industrial_maintenance_assistant.config import OLLAMA_BASE_URL
+from industrial_maintenance_assistant.config import INDEX_DIR, OLLAMA_BASE_URL
 
 OLLAMA_TIMEOUT_S = 2
 
@@ -32,3 +32,10 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
     skip = pytest.mark.skip(reason=f"Ollama is not reachable at {OLLAMA_BASE_URL}")
     for item in ollama_items:
         item.add_marker(skip)
+
+
+@pytest.fixture
+def search_index() -> None:
+    """Skip the test when the search index has not been built (it is git-ignored)."""
+    if not INDEX_DIR.is_dir():
+        pytest.skip("Search index not built. Run: uv run python scripts/build_index.py")

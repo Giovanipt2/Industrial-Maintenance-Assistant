@@ -12,6 +12,7 @@ This document is the shared reference for the group. Read it end to end once: ev
 > 4. **New shared conventions** (page numbers, reference date, cause ids, who writes where): [section 6.3](#63-shared-conventions).
 > 5. **Small additions to the contracts:** `lookup_fault_table` also returns `cause`, and incidents carry the `step` of the fault table they match. Nothing was removed or renamed.
 > 6. **Contract changes of 26 Nov, afternoon (data layer, Phase 4):** `lookup_fault_table` also returns `parts` (inventory items each step consumes, to pass to `check_parts`), and `match_symptom` now returns the **top-3 candidate malfunctions** instead of a single id: the `intake` LLM picks one of them or none. See [6.4](#64-how-intake-picks-the-symptom).
+> 7. **Contract addition (Phase 5):** `search_manual` results also carry `pages`, every PDF page the chunk covers (a chunk can start on one page and hold the answer on the next); `page` stays the first one.
 
 ---
 
@@ -120,7 +121,9 @@ These signatures are fixed. Everyone codes against them, which is what lets us w
 ```python
 # knowledge/search.py  (role 1)
 def search_manual(query: str, k: int = 5) -> list[dict]:
-    """-> [{chunk_id, text, wp, wp_title, page, chunk_type, score}]"""
+    """-> [{chunk_id, text, wp, wp_title, page, pages, chunk_type, score}], best first.
+       chunk_type: description | procedure | troubleshooting | table.
+       page: first PDF page of the chunk; pages: every PDF page it covers (cite these)."""
 def render_page(page: int) -> bytes:
     """PNG of a manual page, for the UI evidence cards."""
 

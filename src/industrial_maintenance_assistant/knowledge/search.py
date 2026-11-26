@@ -4,20 +4,25 @@ search_manual is an LLM tool of the agent (diagnose_agent); render_page feeds th
 evidence cards of the Streamlit UI.
 """
 
+from collections import defaultdict
 from typing import TypedDict
 
 import pymupdf
 
 from industrial_maintenance_assistant import config
+from industrial_maintenance_assistant.knowledge.index import load_chunks, rank_bm25, rank_vector
 
 RENDER_DPI = 110
+MAX_K = 10
+SCORE_DECIMALS = 4
 
 
 class ManualChunk(TypedDict):
     """One passage of the manual returned by search_manual.
 
-    chunk_type is one of "description", "procedure", "troubleshooting", "table" or
-    "figure". page is the 1-based PDF page where the passage starts.
+    chunk_type is one of "description", "procedure", "troubleshooting" or "table".
+    page is the 1-based PDF page where the passage starts; pages lists every page
+    it covers (cite these).
     """
 
     chunk_id: str
@@ -25,6 +30,7 @@ class ManualChunk(TypedDict):
     wp: str
     wp_title: str
     page: int
+    pages: list[int]
     chunk_type: str
     score: float
 
@@ -41,65 +47,34 @@ def search_manual(query: str, k: int = config.SEARCH_TOP_K) -> list[ManualChunk]
 
     Returns:
         Passages, best first. Each has chunk_id, text, wp (work package, e.g. "0015"),
-        wp_title, page (PDF page), chunk_type and score (higher is more relevant).
+        wp_title, page (first PDF page), pages (all PDF pages of the passage),
+        chunk_type and score (higher is more relevant).
 
     Raises:
         ValueError: If query is empty or k is outside 1..10.
         FileNotFoundError: If the search index has not been built.
     """
-    # TODO(phase 5): replace stub
-    chunks: list[ManualChunk] = [
+    if not query.strip():
+        raise ValueError("query must not be empty: describe what to look for in the manual.")
+    if not 1 <= k <= MAX_K:
+        raise ValueError(f"k must be between 1 and {MAX_K}, got {k}.")
+    chunks = load_chunks()
+    fused = _reciprocal_rank_fusion(
+        rank_bm25(query, config.SEARCH_CANDIDATES), rank_vector(query, config.SEARCH_CANDIDATES)
+    )
+    return [
         {
-            "chunk_id": "wp0009-s11",
-            "text": (
-                "WP 0009 — Troubleshooting procedures\n"
-                "Symptom 11. COOLANT TEMPERATURE indicator indicates engine overheating.\n"
-                "Step 1. Check for generator set overload by checking the ammeter "
-                "(PERCENT RATED CURRENT) on the control panel assembly, refer to WP 0004, "
-                "Table 1. Corrective action: If unable to adjust, notify next higher "
-                "maintenance level. Cause: Generator set overload.\n"
-                "Step 2. Check coolant level. Corrective action: If low, add coolant, refer "
-                "to WP 0015, Servicing. If full, go to Step 3. Cause: Low coolant level.\n"
-                "Step 3. Check for low lubrication oil level. Corrective action: If necessary "
-                "add oil, refer to LO 9-6115-642-12. If full, go to Step 4. "
-                "Cause: Low oil level.\n"
-                "Step 4. Check for obstruction in air intake system. Corrective action: If "
-                "obstructions are found, remove debris. If no obstructions are found, go to "
-                "Step 5. Cause: Air intake obstruction.\n"
-                "Step 5. Check for loose fan belt. Corrective action: If loose, notify next "
-                "higher maintenance level. Cause: Loose fan belt."
-            ),
-            "wp": "0009",
-            "wp_title": "Troubleshooting procedures",
-            "page": 77,
-            "chunk_type": "troubleshooting",
-            "score": 0.0325,
-        },
-        {
-            "chunk_id": "wp0015-002",
-            "text": (
-                "WP 0015 — Cooling system: inspection, servicing\n"
-                "SERVICING\n"
-                "WARNING: Cooling system operates at high temperatures. Personal injury or "
-                "death from burns or scalding could result from contact with high pressure "
-                "steam and/or liquid.\n"
-                "1. Shut down generator set, refer to WP 0005, Stopping Procedure.\n"
-                "2. Open right side engine access door.\n"
-                "3. Remove coolant recovery (overflow) bottle cap.\n"
-                "4. Fill coolant recovery (overflow) bottle to HOT line if coolant is hot or "
-                "to COLD line if coolant is cold, with proper coolant/antifreeze in "
-                "accordance with Table 1.\n"
-                "5. Install coolant recovery (overflow) bottle cap. Close right side engine "
-                "access door."
-            ),
-            "wp": "0015",
-            "wp_title": "Cooling system: inspection, servicing",
-            "page": 105,
-            "chunk_type": "procedure",
-            "score": 0.0318,
-        },
+            "chunk_id": chunk_id,
+            "text": chunks[chunk_id]["text"],
+            "wp": chunks[chunk_id]["wp"],
+            "wp_title": chunks[chunk_id]["wp_title"],
+            "page": chunks[chunk_id]["page"],
+            "pages": chunks[chunk_id]["pages"],
+            "chunk_type": chunks[chunk_id]["chunk_type"],
+            "score": round(score, SCORE_DECIMALS),
+        }
+        for chunk_id, score in fused[:k]
     ]
-    return chunks[:k]
 
 
 def render_page(page: int) -> bytes:
@@ -118,3 +93,16 @@ def render_page(page: int) -> bytes:
         if not 1 <= page <= doc.page_count:
             raise ValueError(f"Page {page} is out of range. Valid pages: 1-{doc.page_count}.")
         return doc[page - 1].get_pixmap(dpi=RENDER_DPI).tobytes("png")
+
+
+def _reciprocal_rank_fusion(*rankings: list[tuple[str, int]]) -> list[tuple[str, float]]:
+    """Fuse rankings with RRF: score = sum of 1 / (RRF_K + rank) over the rankings.
+
+    Only ranks are summed, so BM25 scores and cosine similarities, which have
+    different scales, never need to be compared. Ties are broken by chunk_id.
+    """
+    scores: dict[str, float] = defaultdict(float)
+    for ranking in rankings:
+        for chunk_id, rank in ranking:
+            scores[chunk_id] += 1 / (config.RRF_K + rank)
+    return sorted(scores.items(), key=lambda item: (-item[1], item[0]))

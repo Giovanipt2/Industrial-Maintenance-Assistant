@@ -36,6 +36,7 @@ MANUAL_CHUNK = {
     "wp": STR,
     "wp_title": STR,
     "page": INT,
+    "pages": LIST,
     "chunk_type": STR,
     "score": FLOAT,
 }
@@ -112,6 +113,8 @@ def _check_json_safe(result: object) -> None:
     json.dumps(result, allow_nan=False)
 
 
+@pytest.mark.ollama
+@pytest.mark.usefixtures("search_index")
 def test_search_manual_contract() -> None:
     results = search_manual("engine overheating, coolant is full", k=5)
     assert isinstance(results, list)
@@ -120,6 +123,7 @@ def test_search_manual_contract() -> None:
         _check_record(chunk, MANUAL_CHUNK)
         assert WP_PATTERN.match(chunk["wp"])
         assert 1 <= chunk["page"] <= MANUAL_PAGES
+        assert chunk["pages"][0] == chunk["page"] and all(type(p) in INT for p in chunk["pages"])
     _check_json_safe(results)
 
 
