@@ -1,0 +1,52 @@
+symptom_id,symptom,step,test_or_inspection,corrective_action,wp,page
+1,Engine fails to crank,1,Check battery terminals for corrosion and tightness,Clean and tighten battery terminals,WP 0009,9-4
+1,Engine fails to crank,2,Measure battery voltage under load,Charge or replace battery if below 12.6 V,WP 0009,9-5
+1,Engine fails to crank,3,Test starter motor operation,Replace starter motor if faulty,WP 0009,9-6
+2,Engine cranks but fails to start,1,Check fuel level in tank,Refill fuel tank with clean diesel,WP 0009,9-7
+2,Engine cranks but fails to start,2,Prime fuel system and bleed air,Prime fuel system per WP 0012,WP 0009,9-8
+2,Engine cranks but fails to start,3,Check fuel shut-off solenoid,Replace fuel shut-off solenoid if defective,WP 0009,9-8
+3,Engine starts but runs rough,1,Check air filter for clogging,Clean or replace air filter element,WP 0009,9-9
+3,Engine starts but runs rough,2,Inspect fuel injectors for leakage,Clean or replace fuel injectors,WP 0009,9-10
+4,Low oil pressure,1,Check engine oil level,Add oil to full mark if low,WP 0009,9-11
+4,Low oil pressure,2,Inspect oil pressure sensor wiring,Repair or replace wiring as needed,WP 0009,9-12
+4,Low oil pressure,3,Verify oil pressure with mechanical gauge,Replace oil pump if pressure below spec,WP 0009,9-12
+5,Engine overheating,1,Check coolant level in radiator,Top up coolant to proper level,WP 0009,9-13
+5,Engine overheating,2,Inspect radiator for blockage or leaks,Clean radiator fins; repair or replace radiator,WP 0009,9-14
+5,Engine overheating,3,Check thermostat operation,Replace thermostat if stuck closed,WP 0009,9-14
+5,Engine overheating,4,Inspect water pump and drive belt,Replace water pump or belt if worn,WP 0009,9-15
+6,Low coolant level,1,Inspect cooling system hoses for leaks,Tighten clamps or replace leaking hoses,WP 0009,9-15
+6,Low coolant level,2,Check radiator cap pressure rating,Replace radiator cap if pressure weak,WP 0009,9-16
+6,Low coolant level,3,Pressure-test cooling system,Repair internal leaks or replace head gasket,WP 0009,9-16
+7,Battery won't hold charge,1,Test battery voltage at rest,Charge battery and re-test after 24 h,WP 0009,9-17
+7,Battery won't hold charge,2,Check alternator charging voltage,Replace alternator if output below 13.5 V,WP 0009,9-18
+7,Battery won't hold charge,3,Inspect battery for case damage or sulfation,Replace battery if damaged or sulfated,WP 0009,9-18
+8,High fuel consumption,1,Check for fuel leaks in lines and fittings,Tighten fittings; replace leaking lines,WP 0009,9-19
+8,High fuel consumption,2,Inspect air filter for restriction,Replace clogged air filter element,WP 0009,9-20
+8,High fuel consumption,3,Check fuel injector spray pattern,Clean or replace faulty injectors,WP 0009,9-20
+9,Black smoke from exhaust,1,Check air filter for blockage,Replace clogged air filter,WP 0009,9-21
+9,Black smoke from exhaust,2,Inspect fuel injectors for dripping,Replace leaking injectors,WP 0009,9-22
+9,Black smoke from exhaust,3,Check turbocharger (if equipped) for damage,Service or replace turbocharger,WP 0009,9-22
+10,White smoke from exhaust,1,Check for coolant entering combustion chamber,Pressure-test cooling system; replace head gasket if leaking,WP 0009,9-23
+10,White smoke from exhaust,2,Check injection timing,Adjust injection timing per WP 0014,WP 0009,9-23
+11,Low power output,1,Check air intake for restriction,Clean or replace air filter,WP 0009,9-24
+11,Low power output,2,Check fuel supply pressure,Replace clogged fuel filter; check fuel pump,WP 0009,9-25
+11,Low power output,3,Inspect exhaust system for blockage,Clear or replace restricted muffler/exhaust,WP 0009,9-25
+12,Voltage output too low,1,Check engine speed (RPM),Adjust governor to rated speed,WP 0009,9-26
+12,Voltage output too low,2,Inspect alternator excitation circuit,Repair excitation wiring or replace AVR,WP 0009,9-27
+12,Voltage output too low,3,Test alternator output windings,Replace alternator if windings out of spec,WP 0009,9-27
+13,Voltage output too high,1,Check AVR settings and operation,Replace or recalibrate AVR,WP 0009,9-28
+13,Voltage output too high,2,Check voltage sensing wiring,Repair loose or broken sensing leads,WP 0009,9-28
+14,Frequency unstable,1,Check governor linkage for binding,Lubricate or adjust governor linkage,WP 0009,9-29
+14,Frequency unstable,2,Inspect governor actuator,Replace governor actuator if faulty,WP 0009,9-29
+15,Oil consumption high,1,Check for external oil leaks,Tighten fittings; replace leaking seals/gaskets,WP 0009,9-30
+15,Oil consumption high,2,Check piston rings and cylinder wear,Rebuild or replace engine if wear exceeds limits,WP 0009,9-31
+16,Coolant leaking,1,Inspect radiator and hoses for leaks,Replace leaking hoses or radiator,WP 0009,9-31
+16,Coolant leaking,2,Check water pump seal for leakage,Replace water pump if seal is leaking,WP 0009,9-32
+17,Fuel leaking,1,Inspect fuel lines and connections for leaks,Tighten fittings; replace damaged lines,WP 0009,9-32
+17,Fuel leaking,2,Check fuel injector seals,Replace injector seals if leaking,WP 0009,9-33
+18,Excessive vibration,1,Check engine mounting bolts for tightness,Torque mounting bolts to spec,WP 0009,9-33
+18,Excessive vibration,2,Inspect coupling and alignment,Re-align or replace coupling,WP 0009,9-34
+18,Excessive vibration,3,Check for damaged fan or fan hub,Replace damaged fan or hub,WP 0009,9-34
+19,Alarm/shutdown on fault,1,Read fault code from control panel,Record code and consult WP 0008 fault index,WP 0008,8-2
+19,Alarm/shutdown on fault,2,Check sensor indicated by fault code,Replace faulty sensor,WP 0008,8-3
+19,Alarm/shutdown on fault,3,Reset control panel after fault cleared,Restart generator and monitor for recurrence,WP 0008,8-3

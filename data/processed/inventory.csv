@@ -1,0 +1,17 @@
+item,in_stock,quantity,lead_time_days
+Oil filter,yes,12,2
+Fuel filter,yes,8,2
+Air filter,yes,5,3
+Coolant (5L),yes,20,1
+Battery 12V 100Ah,yes,4,5
+V-belt alternator,yes,6,3
+Engine oil 15W-40 (L),yes,50,1
+Fuel injector,no,0,14
+Thermostat,yes,3,5
+Radiator cap,yes,10,2
+Head gasket set,yes,4,7
+Starter motor,yes,2,10
+Alternator,yes,2,10
+Water pump,yes,3,8
+Fuel shut-off solenoid,yes,2,10
+AVR module,yes,1,14
