@@ -81,7 +81,9 @@ ASSET_STATS = {
     "mttr_hours": FLOAT + NONE,
     "last_intervention": DICT + NONE,
     "repeat_failure": BOOL,
+    "open_incidents": LIST,
 }
+OPEN_INCIDENT = {"date": STR, "symptom": STR + NONE, "cause": STR, "action": STR, "wo_id": STR}
 LAST_INTERVENTION = {
     "date": STR,
     "type": STR,
@@ -183,6 +185,8 @@ def test_asset_stats_contract() -> None:
     if stats["last_intervention"] is not None:
         _check_record(stats["last_intervention"], LAST_INTERVENTION)
         assert DATE_PATTERN.match(stats["last_intervention"]["date"])
+    for incident in stats["open_incidents"]:
+        _check_record(incident, OPEN_INCIDENT)
     _check_json_safe(stats)
 
 
