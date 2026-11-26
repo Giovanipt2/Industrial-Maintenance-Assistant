@@ -25,6 +25,8 @@ ASSETS_CSV = PROCESSED_DIR / "assets.csv"
 INVENTORY_CSV = PROCESSED_DIR / "inventory.csv"
 INCIDENTS_CSV = PROCESSED_DIR / "incidents.csv"
 INCIDENTS_DB = PROCESSED_DIR / "incidents.db"
+# Hand-written technician wording of each corrective incident (merged by the generator).
+SYMPTOM_TEXTS_CSV = PROCESSED_DIR / "symptom_texts.csv"
 CHUNKS_JSONL = PROCESSED_DIR / "chunks.jsonl"
 
 INDEX_DIR = DATA_DIR / "index"
