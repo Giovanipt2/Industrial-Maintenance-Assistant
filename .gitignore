@@ -6,8 +6,9 @@ dist/
 wheels/
 *.egg-info
 
-# D
+# Data files
 .DS_Store
+CLAUDE.md
 
 # Virtual environments
 .venv
