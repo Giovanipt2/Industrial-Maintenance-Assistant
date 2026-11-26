@@ -13,6 +13,7 @@ This document is the shared reference for the group. Read it end to end once: ev
 > 5. **Small additions to the contracts:** `lookup_fault_table` also returns `cause`, and incidents carry the `step` of the fault table they match. Nothing was removed or renamed.
 > 6. **Contract changes of 26 Nov, afternoon (data layer, Phase 4):** `lookup_fault_table` also returns `parts` (inventory items each step consumes, to pass to `check_parts`), and `match_symptom` now returns the **top-3 candidate malfunctions** instead of a single id: the `intake` LLM picks one of them or none. See [6.4](#64-how-intake-picks-the-symptom).
 > 7. **Contract addition (Phase 5):** `search_manual` results also carry `pages`, every PDF page the chunk covers (a chunk can start on one page and hold the answer on the next); `page` stays the first one.
+> 8. **Contract addition (Phase 7):** `asset_stats` also returns `open_incidents`, the machine's unresolved records (e.g. GEN-03's worn fan belt, replacement requested and never done), so the agent sees pending problems even when it filters `query_incidents` by symptom.
 
 ---
 
@@ -140,7 +141,8 @@ def query_incidents(asset_id: str, symptom_id: int | None = None,
     """-> rows of the incident log (columns of section 4), newest first."""
 def asset_stats(asset_id: str, window_days: int = 365) -> dict:
     """-> {failures_last_window, failures_by_symptom, mtbf_days, mttr_hours,
-           last_intervention, repeat_failure}"""
+           last_intervention, repeat_failure, open_incidents}
+       open_incidents: unresolved records of any date [{date, symptom, cause, action, wo_id}]."""
 def check_parts(parts: list[str]) -> list[dict]:
     """-> [{item, in_stock, quantity, lead_time_days}]"""
 

@@ -55,3 +55,11 @@ Person 4 consolidates these entries into `AI_USAGE.md`.
 - Random draws never use steps 1.2 and 10.2 (Phase 3 decision), nor "Loose fan belt" for GEN-03 or symptoms 4 and 10 for GEN-01, so that the planted patterns stay clear.
 - Results: all 19 validation checks pass; GEN-05 MTBF 20.3 days vs fleet median 45.6; symptoms 1, 2, 12 are 35 % of winter correctives vs 18 % the rest of the year; same seed → same CSV (texts included) and same database (identical SHA-256).
 - Checked or changed by the user: TODO (user)
+
+## 2026-11-26 — Phase 7: History tools
+- Tool: Claude Code (Claude Opus 5.5)
+- Asked for: real `query_incidents` (parameterised SQL, newest first) and `asset_stats` (pandas over a look-back window ending at `AS_OF_DATE`) over `incidents.db`, with input validation and tests.
+- AI produced: both functions in `data_tools/tools.py` (one fixed SQL text with NULL-safe optional filters, so user input never enters the SQL; `resolved` as bool; MTBF, MTTR, failures by symptom, last intervention, repeat-failure flag within `REPEAT_FAILURE_DAYS`); helpers `_known_asset` (same loose ids as `get_asset`, error listing the valid ids), `_parse_date`, `_history`; `tests/data_tools/test_history_tools.py` (16 tests, expected values computed from `incidents.csv`, independently of the tools).
+- Found that the open fan-belt incident of GEN-03 (symptom 12) is invisible when the agent filters `query_incidents` by the overheating symptom and reads `asset_stats`; decided by the user: add `open_incidents` to `asset_stats` (contract addition, Project_Definition §6.1 and README updated).
+- Results: GEN-03 over 180 days: 3 overheating events, repeat_failure true, one open incident (the fan belt); GEN-05 MTBF 20.2 days vs GEN-02 32.2 (365 days); GEN-06 MTBF None; 103 tests pass.
+- Checked or changed by the user: TODO (user)

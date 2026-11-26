@@ -6,6 +6,9 @@ check_parts is called by the executor node; match_symptom and get_asset by intak
 
 import difflib
 import re
+import sqlite3
+from contextlib import closing
+from datetime import date, timedelta
 from functools import lru_cache
 from typing import TypedDict
 
@@ -14,7 +17,9 @@ import pandas as pd
 from langchain_ollama import OllamaEmbeddings
 
 from industrial_maintenance_assistant import config
+from industrial_maintenance_assistant.data_tools.database import INCIDENT_COLUMNS
 from industrial_maintenance_assistant.data_tools.store import (
+    connect_incidents,
     load_assets,
     load_faults,
     load_inventory,
@@ -34,6 +39,18 @@ FAULT_STEP_KEYS = [
 ]
 PART_SEPARATOR = "; "
 SIMILARITY_DECIMALS = 4
+MAX_INCIDENTS = 100
+MAX_WINDOW_DAYS = 1095
+_ISO_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
+# Optional filters are NULL-safe placeholders: the SQL text never contains user input.
+_INCIDENTS_QUERY = f"""
+    SELECT {", ".join(INCIDENT_COLUMNS)} FROM incidents
+    WHERE asset_id = ?
+      AND (? IS NULL OR symptom_id = ?)
+      AND (? IS NULL OR date >= ?)
+    ORDER BY date DESC, incident_id DESC
+    LIMIT ?
+"""
 # difflib ratio needed to accept a misspelt part name ("air cleaner elemnt").
 PART_MATCH_CUTOFF = 0.6
 
@@ -125,11 +142,23 @@ class LastIntervention(TypedDict):
     resolved: bool
 
 
+class OpenIncident(TypedDict):
+    """An intervention that found a problem and left it unresolved (resolved is False)."""
+
+    date: str
+    symptom: str | None
+    cause: str
+    action: str
+    wo_id: str
+
+
 class AssetStats(TypedDict):
     """Failure statistics of one machine over a look-back window.
 
     failures_by_symptom maps the manual's symptom text to its number of corrective
     incidents in the window. last_intervention.symptom is None for a preventive record.
+    open_incidents lists every unresolved record of the machine, whatever its date,
+    newest first.
     """
 
     failures_last_window: int
@@ -138,6 +167,7 @@ class AssetStats(TypedDict):
     mttr_hours: float | None
     last_intervention: LastIntervention | None
     repeat_failure: bool
+    open_incidents: list[OpenIncident]
 
 
 class SymptomCandidate(TypedDict):
@@ -297,41 +327,16 @@ def query_incidents(
     Raises:
         ValueError: If asset_id is unknown, since is not YYYY-MM-DD or limit is outside 1..100.
     """
-    # TODO(phase 7): replace stub
-    return [
-        {
-            "incident_id": "INC-0191",
-            "date": "2026-10-21",
-            "asset_id": "GEN-03",
-            "type": "corrective",
-            "symptom_id": 11,
-            "step": 2,
-            "symptom_text": "Temperature warning light came on after about two hours under load.",
-            "cause": "Low coolant level",
-            "action": "Coolant topped up",
-            "parts_used": "Antifreeze (MIL-A-46153)",
-            "downtime_h": 1.0,
-            "technician": "T2",
-            "wo_id": "WO-0191",
-            "resolved": True,
-        },
-        {
-            "incident_id": "INC-0183",
-            "date": "2026-09-16",
-            "asset_id": "GEN-03",
-            "type": "corrective",
-            "symptom_id": 12,
-            "step": 2,
-            "symptom_text": "Battery charge ammeter reads close to zero while running.",
-            "cause": "Loose fan belt",
-            "action": "Fan belt worn, replacement requested",
-            "parts_used": "",
-            "downtime_h": 4.5,
-            "technician": "T3",
-            "wo_id": "WO-0183",
-            "resolved": False,
-        },
-    ][:limit]
+    asset = _known_asset(asset_id)
+    if since is not None:
+        _parse_date(since, "since")
+    if not 1 <= limit <= MAX_INCIDENTS:
+        raise ValueError(f"limit must be between 1 and {MAX_INCIDENTS}, got {limit}.")
+    params = (asset, symptom_id, symptom_id, since, since, limit)
+    with closing(connect_incidents()) as connection:
+        connection.row_factory = sqlite3.Row
+        rows = connection.execute(_INCIDENTS_QUERY, params).fetchall()
+    return [{**dict(row), "resolved": bool(row["resolved"])} for row in rows]
 
 
 def asset_stats(asset_id: str, window_days: int = 365) -> AssetStats:
@@ -347,31 +352,33 @@ def asset_stats(asset_id: str, window_days: int = 365) -> AssetStats:
     Returns:
         Dict with failures_last_window, failures_by_symptom ({symptom: count}),
         mtbf_days, mttr_hours (null if not enough failures), last_intervention
-        (date, type, symptom, cause, action, wo_id, resolved) and repeat_failure.
+        (date, type, symptom, cause, action, wo_id, resolved), repeat_failure and
+        open_incidents (unresolved problems of any date: date, symptom, cause,
+        action, wo_id; check them, they may explain the current symptom).
 
     Raises:
         ValueError: If asset_id is unknown or window_days is outside 1..1095.
     """
-    # TODO(phase 7): replace stub
+    asset = _known_asset(asset_id)
+    if not 1 <= window_days <= MAX_WINDOW_DAYS:
+        raise ValueError(f"window_days must be between 1 and {MAX_WINDOW_DAYS}, got {window_days}.")
+    history = _history(asset)
+    start = pd.Timestamp(config.AS_OF_DATE - timedelta(days=window_days))
+    window = history[(history["day"] >= start) & (history["type"] == "corrective")]
+    titles = load_faults().groupby("symptom_id")["symptom"].first()
+    counts = window.groupby("symptom_id").size().reset_index(name="n")
+    counts = counts.sort_values(["n", "symptom_id"], ascending=[False, True])
+    gaps = window["day"].sort_values().diff().dt.days.dropna()
     return {
-        "failures_last_window": 6,
+        "failures_last_window": len(window),
         "failures_by_symptom": {
-            "COOLANT TEMPERATURE indicator indicates engine overheating.": 3,
-            "BATTERY CHARGE ammeter shows low or no charge.": 2,
-            "AC voltmeter (VOLTS AC) indicates low voltage.": 1,
+            titles[int(row.symptom_id)]: int(row.n) for row in counts.itertuples()
         },
-        "mtbf_days": 54.2,
-        "mttr_hours": 2.1,
-        "last_intervention": {
-            "date": "2026-10-21",
-            "type": "corrective",
-            "symptom": "COOLANT TEMPERATURE indicator indicates engine overheating.",
-            "cause": "Low coolant level",
-            "action": "Coolant topped up",
-            "wo_id": "WO-0191",
-            "resolved": True,
-        },
-        "repeat_failure": True,
+        "mtbf_days": round(float(gaps.mean()), 1) if len(gaps) else None,
+        "mttr_hours": round(float(window["downtime_h"].mean()), 1) if len(window) else None,
+        "last_intervention": _last_intervention(history, titles),
+        "repeat_failure": _has_repeat_failure(window),
+        "open_incidents": _open_incidents(history, titles),
     }
 
 
@@ -470,3 +477,73 @@ def _find_item(name: str, items: list[str]) -> str | None:
             return item
     close = difflib.get_close_matches(wanted, lowered, n=1, cutoff=PART_MATCH_CUTOFF)
     return items[lowered.index(close[0])] if close else None
+
+
+def _known_asset(asset_id: str) -> str:
+    """Return the canonical id of a fleet machine, or raise a ValueError listing the valid ids."""
+    asset = get_asset(asset_id)
+    if asset is None:
+        valid = ", ".join(load_assets()["asset_id"])
+        raise ValueError(f"Unknown asset_id {asset_id!r}. Valid ids: {valid}.")
+    return asset["asset_id"]
+
+
+def _parse_date(value: str, name: str) -> date:
+    """Parse a YYYY-MM-DD date, or raise a ValueError naming the argument."""
+    try:
+        if _ISO_DATE.fullmatch(value):
+            return date.fromisoformat(value)
+    except ValueError:
+        pass  # A well-shaped but impossible date, such as 2026-02-30: same message below.
+    raise ValueError(f"{name} must be a date as YYYY-MM-DD, got {value!r}.")
+
+
+def _history(asset_id: str) -> pd.DataFrame:
+    """All records of one machine up to config.AS_OF_DATE, with a datetime column "day"."""
+    query = "SELECT * FROM incidents WHERE asset_id = ? AND date <= ? ORDER BY date, incident_id"
+    with closing(connect_incidents()) as connection:
+        history = pd.read_sql_query(
+            query, connection, params=(asset_id, config.AS_OF_DATE.isoformat())
+        )
+    return history.assign(day=pd.to_datetime(history["date"]))
+
+
+def _last_intervention(history: pd.DataFrame, titles: pd.Series) -> LastIntervention | None:
+    """The most recent record of any type, or None if the machine has no history."""
+    if history.empty:
+        return None
+    last = history.iloc[-1]
+    preventive = pd.isna(last["symptom_id"])
+    return {
+        "date": last["date"],
+        "type": last["type"],
+        "symptom": None if preventive else titles[int(last["symptom_id"])],
+        "cause": last["cause"],
+        "action": last["action"],
+        "wo_id": last["wo_id"],
+        "resolved": bool(last["resolved"]),
+    }
+
+
+def _open_incidents(history: pd.DataFrame, titles: pd.Series) -> list[OpenIncident]:
+    """Unresolved records of the machine, newest first (not limited to the window)."""
+    pending = history[history["resolved"] == 0].iloc[::-1]
+    return [
+        {
+            "date": row.date,
+            "symptom": None if pd.isna(row.symptom_id) else titles[int(row.symptom_id)],
+            "cause": row.cause,
+            "action": row.action,
+            "wo_id": row.wo_id,
+        }
+        for row in pending.itertuples()
+    ]
+
+
+def _has_repeat_failure(window: pd.DataFrame) -> bool:
+    """True if one symptom has two corrective incidents within REPEAT_FAILURE_DAYS."""
+    for _, incidents in window.groupby("symptom_id"):
+        gaps = incidents["day"].sort_values().diff().dt.days
+        if (gaps <= config.REPEAT_FAILURE_DAYS).any():
+            return True
+    return False
