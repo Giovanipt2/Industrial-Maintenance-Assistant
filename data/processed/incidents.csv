@@ -1,0 +1,130 @@
+incident_id,date,asset_id,type,symptom_id,step,symptom_text,cause,action,parts_used,downtime_h,technician,wo_id,resolved
+INC-0001,2024-12-03,GEN-02,preventive,,,Quarterly PMCS,Scheduled PMCS,Quarterly PMCS performed (WP 0011),Engine oil 15/40 (MIL-L-2104); Air cleaner element,1.4,T3,WO-0001,True
+INC-0002,2024-12-09,GEN-05,corrective,10,5,GEN-05 oil pressure dropping toward 20 psi after an hour under load; coolant temp also creeping up.,Loose fan belt,Fan belt issue reported to next higher level,Fan belt,16.3,T3,WO-0002,True
+INC-0003,2024-12-19,GEN-04,preventive,,,Quarterly PMCS,Scheduled PMCS,Quarterly PMCS performed (WP 0011),Engine oil 15/40 (MIL-L-2104); Air cleaner element,1.6,T3,WO-0003,True
+INC-0004,2024-12-21,GEN-01,preventive,,,Quarterly PMCS,Scheduled PMCS,Quarterly PMCS performed (WP 0011),Engine oil 15/40 (MIL-L-2104); Air cleaner element,1.7,T2,WO-0004,True
+INC-0005,2024-12-29,GEN-05,preventive,,,Quarterly PMCS,Scheduled PMCS,Quarterly PMCS performed (WP 0011),Engine oil 15/40 (MIL-L-2104),2.0,T2,WO-0005,True
+INC-0006,2024-12-30,GEN-03,preventive,,,Quarterly PMCS,Scheduled PMCS,Quarterly PMCS performed (WP 0011),Engine oil 15/40 (MIL-L-2104),1.1,T2,WO-0006,True
+INC-0007,2025-01-01,GEN-05,corrective,5,3,"GEN-05 running rough and misfiring, rpm hunting up and down under load.",Improper type of fuel,Improper fuel reported to next higher level,,10.1,T2,WO-0007,True
+INC-0008,2025-01-02,GEN-01,corrective,12,1,GEN-01 battery charge ammeter stuck at zero all shift; the cold morning start was slow.,Blown BATTERY CHARGER FUSE,Blown fuse reported to next higher level,Battery charger fuse,10.3,T1,WO-0008,True
+INC-0009,2025-01-20,GEN-05,corrective,6,2,"GEN-05 can't hold full rated load, engine bogs down above 70 %.",Contaminated fuel,Fuel filter/water separator drained (WP 0017),,2.1,T4,WO-0009,True
+INC-0010,2025-01-25,GEN-03,corrective,15,1,GEN-03 voltage reads fine but the HERTZ meter is pegged off scale.,FREQUENCY adjust control misadjusted,FREQUENCY adjust control set,,0.9,T2,WO-0010,True
+INC-0011,2025-02-01,GEN-03,corrective,14,1,GEN-03 AC voltmeter showing about 190 V instead of 208 V on the main bus.,VOLTAGE adjust potentiometer misadjusted,VOLTAGE adjust potentiometer set,,2.3,T3,WO-0011,True
+INC-0012,2025-02-06,GEN-05,corrective,6,2,"Loss of power again on GEN-05, engine labours when the camp kitchen comes online.",Contaminated fuel,Fuel filter/water separator drained (WP 0017),,1.8,T2,WO-0012,True
+INC-0013,2025-02-08,GEN-01,corrective,11,2,"GEN-01 temperature warning on during a long run, gauge near the red zone.",Low coolant level,Coolant topped up,Antifreeze (MIL-A-46153),2.6,T2,WO-0013,True
+INC-0014,2025-02-11,GEN-01,corrective,1,1,"GEN-01 won't crank, nothing happens at START on a freezing February morning.",DEAD CRANK switch not in NORMAL,DEAD CRANK switch set to NORMAL,,2.6,T1,WO-0014,True
+INC-0015,2025-03-01,GEN-05,corrective,10,1,GEN-05 oil pressure reading only 18 psi at operating speed.,Low oil level,Engine oil topped up (LO 9-6115-642-12),Engine oil 15/40 (MIL-L-2104),2.2,T3,WO-0015,True
+INC-0016,2025-03-06,GEN-02,preventive,,,Quarterly PMCS,Scheduled PMCS,Quarterly PMCS performed (WP 0011),Engine oil 15/40 (MIL-L-2104); Air cleaner element,1.0,T4,WO-0016,True
+INC-0017,2025-03-07,GEN-02,corrective,15,1,Frequency meter off scale on GEN-02 although AC volts look right.,FREQUENCY adjust control misadjusted,FREQUENCY adjust control set,,0.9,T3,WO-0017,True
+INC-0018,2025-03-10,GEN-02,corrective,11,5,"GEN-02 overheating in the afternoon, temperature light on after about 90 minutes under load.",Loose fan belt,Fan belt issue reported to next higher level,Fan belt,17.1,T1,WO-0018,True
+INC-0019,2025-03-11,GEN-03,corrective,14,1,"Low AC voltage on GEN-03 again, lights dimming in the workshop.",VOLTAGE adjust potentiometer misadjusted,VOLTAGE adjust potentiometer set,,2.2,T2,WO-0019,True
+INC-0020,2025-03-16,GEN-04,preventive,,,Quarterly PMCS,Scheduled PMCS,Quarterly PMCS performed (WP 0011),Engine oil 15/40 (MIL-L-2104),1.1,T4,WO-0020,True
+INC-0021,2025-03-18,GEN-01,preventive,,,Quarterly PMCS,Scheduled PMCS,Quarterly PMCS performed (WP 0011),Engine oil 15/40 (MIL-L-2104); Air cleaner element,1.1,T1,WO-0021,True
+INC-0022,2025-03-22,GEN-03,corrective,5,2,GEN-03 engine stumbling and misfiring at mid load.,Contaminated fuel,Fuel filter/water separator drained (WP 0017),,0.8,T1,WO-0022,True
+INC-0023,2025-03-25,GEN-05,corrective,2,3,GEN-05 turns over normally but will not start after several attempts.,Dirty fuel filter/water separator,Fuel filter/water separator drained (WP 0017),,1.1,T3,WO-0023,True
+INC-0024,2025-03-31,GEN-05,preventive,,,Quarterly PMCS,Scheduled PMCS,Quarterly PMCS performed (WP 0011),Engine oil 15/40 (MIL-L-2104),1.9,T3,WO-0024,True
+INC-0025,2025-04-01,GEN-03,preventive,,,Quarterly PMCS,Scheduled PMCS,Quarterly PMCS performed (WP 0011),Engine oil 15/40 (MIL-L-2104),1.2,T4,WO-0025,True
+INC-0026,2025-04-11,GEN-05,corrective,5,1,"GEN-05 running unevenly, misfires whenever the load changes.",Dirty air cleaner element,Air cleaner serviced (WP 0014),Air cleaner element; Cleaning cloth,0.6,T2,WO-0026,True
+INC-0027,2025-04-15,GEN-02,corrective,12,2,GEN-02 battery charge ammeter shows little or no charge during the run.,Loose fan belt,Fan belt issue reported to next higher level,Fan belt,22.6,T1,WO-0027,True
+INC-0028,2025-04-23,GEN-04,corrective,8,1,"Bluish-white smoke from the GEN-04 stack, worse at light load.",Improper type of fuel,Improper fuel reported to next higher level,,6.3,T2,WO-0028,True
+INC-0029,2025-04-27,GEN-05,corrective,19,1,"No power at the GEN-05 convenience outlet, hand tools won't run.",Tripped GFCI circuit breaker,GFCI circuit breaker reset,,2.4,T4,WO-0029,True
+INC-0030,2025-05-23,GEN-05,corrective,6,2,"GEN-05 losing power under load, can't reach rated output.",Contaminated fuel,Fuel filter/water separator drained (WP 0017),,1.0,T4,WO-0030,True
+INC-0031,2025-06-06,GEN-02,preventive,,,Quarterly PMCS,Scheduled PMCS,Quarterly PMCS performed (WP 0011),Engine oil 15/40 (MIL-L-2104); Air cleaner element,1.9,T1,WO-0031,True
+INC-0032,2025-06-09,GEN-04,preventive,,,Quarterly PMCS,Scheduled PMCS,Quarterly PMCS performed (WP 0011),Engine oil 15/40 (MIL-L-2104),1.9,T2,WO-0032,True
+INC-0033,2025-06-13,GEN-02,corrective,17,1,GEN-02 HERTZ needle swinging back and forth while the load is steady.,Loose or broken frequency meter wires,Wiring fault reported to next higher level,,6.3,T1,WO-0033,True
+INC-0034,2025-06-13,GEN-04,corrective,5,2,GEN-04 surging and misfiring intermittently during the morning run.,Contaminated fuel,Fuel filter/water separator drained (WP 0017),,0.5,T2,WO-0034,True
+INC-0035,2025-06-15,GEN-04,corrective,6,1,"GEN-04 sluggish, will not carry its usual load.",Dirty air cleaner element,Air cleaner serviced (WP 0014),Air cleaner element; Cleaning cloth,2.2,T3,WO-0035,True
+INC-0036,2025-06-16,GEN-05,corrective,6,1,"Power drop on GEN-05 this afternoon, engine sounds strained under load.",Dirty air cleaner element,Air cleaner serviced (WP 0014),Air cleaner element; Cleaning cloth,2.1,T1,WO-0036,True
+INC-0037,2025-06-19,GEN-01,preventive,,,Quarterly PMCS,Scheduled PMCS,Quarterly PMCS performed (WP 0011),Engine oil 15/40 (MIL-L-2104); Air cleaner element,1.0,T2,WO-0037,True
+INC-0038,2025-06-28,GEN-03,preventive,,,Quarterly PMCS,Scheduled PMCS,Quarterly PMCS performed (WP 0011),Engine oil 15/40 (MIL-L-2104),1.6,T2,WO-0038,True
+INC-0039,2025-07-02,GEN-05,corrective,14,2,"GEN-05 voltmeter reads low voltage, around 105 V on the 120 V circuit.",Loose or broken voltmeter wires,Wiring fault reported to next higher level,,21.7,T4,WO-0039,True
+INC-0040,2025-07-06,GEN-05,preventive,,,Quarterly PMCS,Scheduled PMCS,Quarterly PMCS performed (WP 0011),Engine oil 15/40 (MIL-L-2104),1.6,T2,WO-0040,True
+INC-0041,2025-07-08,GEN-01,corrective,11,3,"GEN-01 temperature light came on during the July heat, engine running hot.",Low oil level,Engine oil topped up (LO 9-6115-642-12),Engine oil 15/40 (MIL-L-2104),1.1,T1,WO-0041,True
+INC-0042,2025-07-19,GEN-05,corrective,5,2,"GEN-05 misfiring again, engine rough at all loads.",Contaminated fuel,Fuel filter/water separator drained (WP 0017),,2.2,T4,WO-0042,True
+INC-0043,2025-07-23,GEN-01,corrective,18,2,GEN-01 AC CIRCUIT INTERRUPTER lamp stays dark after closing the interrupter.,Improper load cable connection,Load cables reconnected (WP 0005),,1.9,T1,WO-0043,True
+INC-0044,2025-08-01,GEN-01,corrective,12,1,Battery charge ammeter at zero on GEN-01 since startup.,Blown BATTERY CHARGER FUSE,Blown fuse reported to next higher level,Battery charger fuse,15.7,T3,WO-0044,True
+INC-0045,2025-08-06,GEN-02,corrective,12,1,"GEN-02 batteries not charging, ammeter needle does not move.",Blown BATTERY CHARGER FUSE,Blown fuse reported to next higher level,Battery charger fuse,9.6,T2,WO-0045,True
+INC-0046,2025-08-07,GEN-05,corrective,1,1,GEN-05 does not crank at all when the operator turns to START.,DEAD CRANK switch not in NORMAL,DEAD CRANK switch set to NORMAL,,2.6,T4,WO-0046,True
+INC-0047,2025-08-12,GEN-03,corrective,14,1,"GEN-03 output voltage low, about 110 V measured at the panel receptacle.",VOLTAGE adjust potentiometer misadjusted,VOLTAGE adjust potentiometer set,,2.5,T4,WO-0047,True
+INC-0048,2025-08-25,GEN-05,corrective,3,1,GEN-05 fires up but dies as soon as the MASTER SWITCH is let go.,Improper starting procedure,MASTER SWITCH held in START until 25 PSI,,1.8,T3,WO-0048,True
+INC-0049,2025-09-06,GEN-02,preventive,,,Quarterly PMCS,Scheduled PMCS,Quarterly PMCS performed (WP 0011),Engine oil 15/40 (MIL-L-2104); Air cleaner element,1.6,T3,WO-0049,True
+INC-0050,2025-09-11,GEN-04,preventive,,,Quarterly PMCS,Scheduled PMCS,Quarterly PMCS performed (WP 0011),Engine oil 15/40 (MIL-L-2104); Air cleaner element,1.7,T1,WO-0050,True
+INC-0051,2025-09-12,GEN-01,corrective,17,1,GEN-01 frequency meter fluctuating between 58 and 62 Hz.,Loose or broken frequency meter wires,Wiring fault reported to next higher level,,18.3,T2,WO-0051,True
+INC-0052,2025-09-14,GEN-01,preventive,,,Quarterly PMCS,Scheduled PMCS,Quarterly PMCS performed (WP 0011),Engine oil 15/40 (MIL-L-2104),1.0,T2,WO-0052,True
+INC-0053,2025-09-16,GEN-05,corrective,17,1,"HERTZ reading unstable on GEN-05, needle jumping.",Loose or broken frequency meter wires,Wiring fault reported to next higher level,,16.3,T4,WO-0053,True
+INC-0054,2025-09-30,GEN-03,preventive,,,Quarterly PMCS,Scheduled PMCS,Quarterly PMCS performed (WP 0011),Engine oil 15/40 (MIL-L-2104); Air cleaner element,1.8,T1,WO-0054,True
+INC-0055,2025-10-03,GEN-05,preventive,,,Quarterly PMCS,Scheduled PMCS,Quarterly PMCS performed (WP 0011),Engine oil 15/40 (MIL-L-2104),1.5,T1,WO-0055,True
+INC-0056,2025-10-09,GEN-05,corrective,13,1,GEN-05 battery charge ammeter still showing high charge after a full day of running.,Low battery electrolyte level,Distilled water added to battery cells (WP 0013),Distilled water,2.7,T4,WO-0056,True
+INC-0057,2025-10-26,GEN-01,corrective,10,1,"GEN-01 low oil pressure warning, gauge around 20 psi at rated speed.",Low oil level,Engine oil topped up (LO 9-6115-642-12),Engine oil 15/40 (MIL-L-2104),1.6,T2,WO-0057,True
+INC-0058,2025-11-01,GEN-05,corrective,6,3,"GEN-05 won't develop full power, engine labouring and very hot at the rear.",Restricted exhaust system,Exhaust restriction reported to next higher level,,20.8,T3,WO-0058,True
+INC-0059,2025-11-05,GEN-01,corrective,5,1,GEN-01 engine running rough and popping at idle.,Dirty air cleaner element,Air cleaner serviced (WP 0014),Air cleaner element; Cleaning cloth,2.1,T4,WO-0059,True
+INC-0060,2025-11-10,GEN-01,corrective,4,2,"GEN-01 stopped suddenly mid-shift under load, no warning beforehand.",DC CONTROL POWER breaker deenergized,Tripped breaker reported to next higher level,,8.5,T3,WO-0060,True
+INC-0061,2025-11-13,GEN-03,corrective,6,3,"GEN-03 sluggish, cannot take full load, rpm sags.",Restricted exhaust system,Exhaust restriction reported to next higher level,,21.4,T2,WO-0061,True
+INC-0062,2025-11-20,GEN-05,corrective,11,2,"GEN-05 coolant temperature light on, engine overheating under load.",Low coolant level,Coolant topped up,Antifreeze (MIL-A-46153),2.1,T3,WO-0062,True
+INC-0063,2025-11-28,GEN-02,corrective,12,1,"GEN-02 battery charge reading zero, batteries weak the next morning.",Blown BATTERY CHARGER FUSE,Blown fuse reported to next higher level,Battery charger fuse,16.7,T3,WO-0063,True
+INC-0064,2025-12-08,GEN-02,preventive,,,Quarterly PMCS,Scheduled PMCS,Quarterly PMCS performed (WP 0011),Engine oil 15/40 (MIL-L-2104); Air cleaner element,1.1,T2,WO-0064,True
+INC-0065,2025-12-10,GEN-04,preventive,,,Quarterly PMCS,Scheduled PMCS,Quarterly PMCS performed (WP 0011),Engine oil 15/40 (MIL-L-2104); Air cleaner element,2.0,T3,WO-0065,True
+INC-0066,2025-12-12,GEN-05,corrective,6,2,"GEN-05 down on power again, can't hold the night load.",Contaminated fuel,Fuel filter/water separator drained (WP 0017),,1.1,T3,WO-0066,True
+INC-0067,2025-12-18,GEN-01,preventive,,,Quarterly PMCS,Scheduled PMCS,Quarterly PMCS performed (WP 0011),Engine oil 15/40 (MIL-L-2104),1.5,T2,WO-0067,True
+INC-0068,2025-12-26,GEN-03,preventive,,,Quarterly PMCS,Scheduled PMCS,Quarterly PMCS performed (WP 0011),Engine oil 15/40 (MIL-L-2104),1.8,T4,WO-0068,True
+INC-0069,2025-12-28,GEN-05,corrective,5,1,"GEN-05 runs erratically, misfiring at idle and under load.",Dirty air cleaner element,Air cleaner serviced (WP 0014),Air cleaner element; Cleaning cloth,0.8,T2,WO-0069,True
+INC-0070,2026-01-04,GEN-05,preventive,,,Quarterly PMCS,Scheduled PMCS,Quarterly PMCS performed (WP 0011),Engine oil 15/40 (MIL-L-2104); Air cleaner element,1.0,T3,WO-0070,True
+INC-0071,2026-01-15,GEN-05,corrective,5,1,"Rough running on GEN-05, engine hesitates when load is applied.",Dirty air cleaner element,Air cleaner serviced (WP 0014),Air cleaner element; Cleaning cloth,1.0,T4,WO-0071,True
+INC-0072,2026-01-17,GEN-03,corrective,1,1,"GEN-03 no crank in the cold this morning, starter silent.",DEAD CRANK switch not in NORMAL,DEAD CRANK switch set to NORMAL,,1.3,T1,WO-0072,True
+INC-0073,2026-01-21,GEN-02,corrective,7,1,Knocking from the GEN-02 engine at operating speed.,Low oil level,Engine oil topped up (LO 9-6115-642-12),Engine oil 15/40 (MIL-L-2104),2.8,T1,WO-0073,True
+INC-0074,2026-01-25,GEN-02,corrective,1,1,"GEN-02 won't turn over on a freezing morning, nothing at START.",DEAD CRANK switch not in NORMAL,DEAD CRANK switch set to NORMAL,,1.2,T1,WO-0074,True
+INC-0075,2026-02-06,GEN-04,corrective,11,3,"GEN-04 running hot, temperature indicator in the red after a long run.",Low oil level,Engine oil topped up (LO 9-6115-642-12),Engine oil 15/40 (MIL-L-2104),0.8,T3,WO-0075,True
+INC-0076,2026-02-06,GEN-05,corrective,5,1,"GEN-05 misfires and runs unevenly, worse while warming up.",Dirty air cleaner element,Air cleaner serviced (WP 0014),Air cleaner element; Cleaning cloth,1.5,T2,WO-0076,True
+INC-0077,2026-02-07,GEN-02,corrective,2,1,"GEN-02 cranks normally but won't fire; frost on the enclosure, about 25 °F outside.",Cold ambient temperature,Engine preheated before cranking (WP 0005),,2.9,T2,WO-0077,True
+INC-0078,2026-02-15,GEN-02,corrective,12,2,GEN-02 battery ammeter showing no charge while running.,Loose fan belt,Fan belt issue reported to next higher level,Fan belt,12.6,T1,WO-0078,True
+INC-0079,2026-02-22,GEN-05,corrective,12,1,"GEN-05 ammeter shows no charge, batteries drained overnight.",Blown BATTERY CHARGER FUSE,Blown fuse reported to next higher level,Battery charger fuse,19.4,T1,WO-0079,True
+INC-0080,2026-03-05,GEN-04,corrective,10,3,GEN-04 oil pressure dropped to about 20 psi and the engine was running hot.,Low coolant level,Coolant topped up,Antifreeze (MIL-A-46153),1.3,T3,WO-0080,True
+INC-0081,2026-03-12,GEN-04,preventive,,,Quarterly PMCS,Scheduled PMCS,Quarterly PMCS performed (WP 0011),Engine oil 15/40 (MIL-L-2104),1.0,T1,WO-0081,True
+INC-0082,2026-03-14,GEN-02,preventive,,,Quarterly PMCS,Scheduled PMCS,Quarterly PMCS performed (WP 0011),Engine oil 15/40 (MIL-L-2104); Air cleaner element,1.1,T2,WO-0082,True
+INC-0083,2026-03-16,GEN-05,corrective,14,2,"GEN-05 AC output low, voltmeter reading about 190 V on the 208 V side.",Loose or broken voltmeter wires,Wiring fault reported to next higher level,,11.6,T1,WO-0083,True
+INC-0084,2026-03-19,GEN-01,preventive,,,Quarterly PMCS,Scheduled PMCS,Quarterly PMCS performed (WP 0011),Engine oil 15/40 (MIL-L-2104),1.8,T1,WO-0084,True
+INC-0085,2026-03-24,GEN-03,corrective,18,1,GEN-03 AC CIRCUIT INTERRUPTER light does not come on with the interrupter closed.,Faulty AC CIRCUIT INTERRUPTER light,Indicator light fault reported to next higher level,,16.8,T4,WO-0085,True
+INC-0086,2026-03-24,GEN-03,preventive,,,Quarterly PMCS,Scheduled PMCS,Quarterly PMCS performed (WP 0011),Engine oil 15/40 (MIL-L-2104); Air cleaner element,1.9,T3,WO-0086,True
+INC-0087,2026-03-30,GEN-02,corrective,2,3,"GEN-02 cranks over but never starts, tried three times.",Dirty fuel filter/water separator,Fuel filter/water separator drained (WP 0017),,2.2,T2,WO-0087,True
+INC-0088,2026-04-05,GEN-05,corrective,16,1,"GEN-05 AC voltmeter needle swinging, output voltage unstable.",Loose or broken voltmeter wires,Wiring fault reported to next higher level,,11.8,T4,WO-0088,True
+INC-0089,2026-04-12,GEN-05,preventive,,,Quarterly PMCS,Scheduled PMCS,Quarterly PMCS performed (WP 0011),Engine oil 15/40 (MIL-L-2104),1.8,T2,WO-0089,True
+INC-0090,2026-04-14,GEN-01,corrective,5,2,"GEN-01 surging and misfiring, uneven running at half load.",Contaminated fuel,Fuel filter/water separator drained (WP 0017),,0.7,T4,WO-0090,True
+INC-0091,2026-04-28,GEN-05,corrective,7,2,Metallic knocking from the GEN-05 engine compartment at all speeds.,Loose parts or foreign objects,Loose parts and foreign objects removed,,2.5,T2,WO-0091,True
+INC-0092,2026-05-13,GEN-01,corrective,12,2,GEN-01 battery charge ammeter reading close to zero during operation.,Loose fan belt,Fan belt issue reported to next higher level,Fan belt,6.0,T2,WO-0092,True
+INC-0093,2026-05-18,GEN-05,corrective,6,1,"GEN-05 can't pull full rated load, engine bogging down.",Dirty air cleaner element,Air cleaner serviced (WP 0014),Air cleaner element; Cleaning cloth,1.7,T4,WO-0093,True
+INC-0094,2026-06-03,GEN-04,corrective,10,1,"GEN-04 oil pressure gauge low, around 22 psi after warm-up.",Low oil level,Engine oil topped up (LO 9-6115-642-12),Engine oil 15/40 (MIL-L-2104),2.2,T4,WO-0094,True
+INC-0095,2026-06-06,GEN-02,corrective,10,4,GEN-02 oil pressure below 25 psi and engine temperature rising under load.,Air intake obstruction,Debris removed from air intake,,2.0,T2,WO-0095,True
+INC-0096,2026-06-09,GEN-05,corrective,5,2,GEN-05 rough running and misfires again under load.,Contaminated fuel,Fuel filter/water separator drained (WP 0017),,1.5,T2,WO-0096,True
+INC-0097,2026-06-13,GEN-03,corrective,11,2,"GEN-03 coolant temp light came on after about 2 h under load, gauge in the red; shut down to cool.",Low coolant level,Coolant topped up,Antifreeze (MIL-A-46153),2.7,T4,WO-0097,True
+INC-0098,2026-06-14,GEN-04,preventive,,,Quarterly PMCS,Scheduled PMCS,Quarterly PMCS performed (WP 0011),Engine oil 15/40 (MIL-L-2104),1.8,T3,WO-0098,True
+INC-0099,2026-06-19,GEN-02,preventive,,,Quarterly PMCS,Scheduled PMCS,Quarterly PMCS performed (WP 0011),Engine oil 15/40 (MIL-L-2104); Air cleaner element,1.3,T3,WO-0099,True
+INC-0100,2026-06-19,GEN-03,preventive,,,Quarterly PMCS,Scheduled PMCS,Quarterly PMCS performed (WP 0011),Engine oil 15/40 (MIL-L-2104),1.4,T4,WO-0100,True
+INC-0101,2026-06-23,GEN-01,preventive,,,Quarterly PMCS,Scheduled PMCS,Quarterly PMCS performed (WP 0011),Engine oil 15/40 (MIL-L-2104),1.7,T3,WO-0101,True
+INC-0102,2026-07-03,GEN-05,corrective,13,2,"GEN-05 charge ammeter stays high after hours of running, batteries hot to the touch.",Loose or corroded battery connection,Battery connection reported to next higher level,,23.6,T1,WO-0102,True
+INC-0103,2026-07-05,GEN-05,preventive,,,Quarterly PMCS,Scheduled PMCS,Quarterly PMCS performed (WP 0011),Engine oil 15/40 (MIL-L-2104); Air cleaner element,1.6,T1,WO-0103,True
+INC-0104,2026-07-08,GEN-02,corrective,7,1,GEN-02 knocking noise from the engine under load.,Low oil level,Engine oil topped up (LO 9-6115-642-12),Engine oil 15/40 (MIL-L-2104),1.4,T1,WO-0104,True
+INC-0105,2026-07-14,GEN-02,corrective,16,1,"GEN-02 AC volts fluctuating, voltmeter needle unsteady.",Loose or broken voltmeter wires,Wiring fault reported to next higher level,,9.0,T1,WO-0105,True
+INC-0106,2026-07-29,GEN-05,corrective,15,1,"GEN-05 volts normal but frequency meter pegged high, off the scale.",FREQUENCY adjust control misadjusted,FREQUENCY adjust control set,,2.2,T1,WO-0106,True
+INC-0107,2026-08-02,GEN-01,corrective,10,1,GEN-01 oil pressure down to 18 psi during a 24-hour run.,Low oil level,Engine oil topped up (LO 9-6115-642-12),Engine oil 15/40 (MIL-L-2104),1.1,T2,WO-0107,True
+INC-0108,2026-08-12,GEN-03,corrective,11,2,"Overheating again on GEN-03, temperature warning after 3 h at high load; second time this summer.",Low coolant level,Coolant topped up,Antifreeze (MIL-A-46153),2.9,T2,WO-0108,True
+INC-0109,2026-08-14,GEN-01,corrective,4,1,"GEN-01 quit abruptly during the night shift, restarted but stopped again.",NO FUEL light lit,Fuel tank refilled (WP 0016),,0.5,T1,WO-0109,True
+INC-0110,2026-08-21,GEN-05,corrective,9,1,Heavy black smoke from the GEN-05 exhaust under load.,Improper type of fuel,Improper fuel reported to next higher level,,13.2,T1,WO-0110,True
+INC-0111,2026-09-07,GEN-04,preventive,,,Quarterly PMCS,Scheduled PMCS,Quarterly PMCS performed (WP 0011),Engine oil 15/40 (MIL-L-2104); Air cleaner element,1.2,T1,WO-0111,True
+INC-0112,2026-09-08,GEN-05,corrective,5,1,GEN-05 misfiring and running rough at low load.,Dirty air cleaner element,Air cleaner serviced (WP 0014),Air cleaner element; Cleaning cloth,1.6,T3,WO-0112,True
+INC-0113,2026-09-13,GEN-02,preventive,,,Quarterly PMCS,Scheduled PMCS,Quarterly PMCS performed (WP 0011),Engine oil 15/40 (MIL-L-2104); Air cleaner element,1.2,T3,WO-0113,True
+INC-0114,2026-09-13,GEN-03,preventive,,,Quarterly PMCS,Scheduled PMCS,Quarterly PMCS performed (WP 0011),Engine oil 15/40 (MIL-L-2104); Air cleaner element,1.2,T3,WO-0114,True
+INC-0115,2026-09-16,GEN-03,corrective,12,2,"GEN-03 battery charge ammeter reading near zero while running, other gauges normal.",Loose fan belt,"Fan belt worn, replacement requested",,23.9,T3,WO-0115,False
+INC-0116,2026-09-19,GEN-01,preventive,,,Quarterly PMCS,Scheduled PMCS,Quarterly PMCS performed (WP 0011),Engine oil 15/40 (MIL-L-2104); Air cleaner element,2.0,T3,WO-0116,True
+INC-0117,2026-09-22,GEN-06,preventive,,,Quarterly PMCS,Scheduled PMCS,Quarterly PMCS performed (WP 0011),Engine oil 15/40 (MIL-L-2104); Air cleaner element,1.5,T3,WO-0117,True
+INC-0118,2026-09-24,GEN-06,corrective,10,1,"GEN-06 low oil pressure light on its first long run, gauge about 20 psi.",Low oil level,Engine oil topped up (LO 9-6115-642-12),Engine oil 15/40 (MIL-L-2104),1.7,T1,WO-0118,True
+INC-0119,2026-09-26,GEN-03,corrective,12,3,"GEN-03 battery charge needle at zero again, ten days after the last report.",Loose or broken charging wires,Wiring fault reported to next higher level,,10.6,T1,WO-0119,True
+INC-0120,2026-09-27,GEN-05,corrective,11,1,"GEN-05 coolant temperature warning on, engine overheating in the afternoon.",Generator set overload,Load reduced to rated current,,2.4,T4,WO-0120,True
+INC-0121,2026-09-28,GEN-05,preventive,,,Quarterly PMCS,Scheduled PMCS,Quarterly PMCS performed (WP 0011),Engine oil 15/40 (MIL-L-2104),1.8,T2,WO-0121,True
+INC-0122,2026-10-04,GEN-03,corrective,2,3,"GEN-03 cranks fine but won't catch, several attempts made.",Dirty fuel filter/water separator,Fuel filter/water separator drained (WP 0017),,0.9,T3,WO-0122,True
+INC-0123,2026-10-06,GEN-02,corrective,6,2,"GEN-02 weak under load, output drops when the pumps start.",Contaminated fuel,Fuel filter/water separator drained (WP 0017),,2.7,T2,WO-0123,True
+INC-0124,2026-10-17,GEN-05,corrective,5,1,"GEN-05 runs erratically, misfires at idle.",Dirty air cleaner element,Air cleaner serviced (WP 0014),Air cleaner element; Cleaning cloth,0.5,T1,WO-0124,True
+INC-0125,2026-10-21,GEN-01,corrective,9,1,Black smoke from the GEN-01 exhaust stack under heavy load.,Improper type of fuel,Improper fuel reported to next higher level,,11.0,T1,WO-0125,True
+INC-0126,2026-10-21,GEN-03,corrective,11,2,"GEN-03 running hot again under load, coolant temp light on after roughly 2 hours.",Low coolant level,Coolant topped up,Antifreeze (MIL-A-46153),2.3,T4,WO-0126,True
+INC-0127,2026-10-25,GEN-03,corrective,1,1,"GEN-03 does not crank at all, nothing happens at START.",DEAD CRANK switch not in NORMAL,DEAD CRANK switch set to NORMAL,,1.4,T3,WO-0127,True
+INC-0128,2026-11-05,GEN-05,corrective,19,1,"No voltage at the GEN-05 convenience receptacle, panel otherwise fine.",Tripped GFCI circuit breaker,GFCI circuit breaker reset,,2.1,T1,WO-0128,True
+INC-0129,2026-11-21,GEN-05,corrective,11,5,"GEN-05 overheating, temperature light came on after about 2 hours under load.",Loose fan belt,Fan belt issue reported to next higher level,Fan belt,8.0,T1,WO-0129,True

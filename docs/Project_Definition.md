@@ -47,7 +47,7 @@ The agent does not repair anything. It does the investigation and the paperwork.
 | `faults.csv` | The 19 malfunctions and their steps (test/inspection → corrective action), one row per step, plus per step: a short `cause` name, the action as a technician would log it, the usual parts, and the maintenance level (operator or next higher) | Drafted by a parser from WP 0009, then checked line by line against the PDF |
 | `assets.csv` | 6 machines `GEN-01`…`GEN-06`: model, location, in-service date, operating hours | Roles 1+2 |
 | `inventory.csv` | Items named in the manual (WP 0014, 0020–0022) plus a few higher-level parts, with fictitious quantities and lead times | Roles 1+2 |
-| `incidents.csv` → `incidents.db` | ~200 synthetic records over 2 years (≈150 corrective + ≈48 preventive) | Seeded script; the LLM only rewrites the symptom text |
+| `incidents.csv` → `incidents.db` | ~130 synthetic records over 2 years (88 corrective + 41 quarterly preventive), from 2024-12-01 to `AS_OF_DATE`. Volume chosen so that GEN-05 (a failure every 21 ± 5 days) stands out: its MTBF is below half the fleet median | Seeded script; the symptom text of each corrective record is written once by hand (`symptom_texts.csv`), never naming the cause |
 | `chunks.jsonl` | The manual cut into chunks with metadata (source of the BM25 index and of the vector index) | `scripts/build_index.py` |
 | `data/eval/retrieval_gold.jsonl` | 10–15 manual questions with expected WP, pages and a reference answer | Drafted by roles 1+2, every line checked by hand |
 | `data/eval/history_facts.json` | Exact answers about the history (counts, MTBF, planted patterns), computed with pandas independently of the tools | Roles 1+2 |
@@ -269,7 +269,7 @@ Each role owns one layer end to end and touches the others only through the cont
 
 ### Role 2 — Structured data + data tools
 - `faults.csv` (19 malfunctions, drafted by parser and checked against the PDF), `assets.csv`, `inventory.csv`.
-- `scripts/generate_incidents.py`: seeded generation, planted patterns, LLM rewrite of symptom text, checks with pandas; builds `incidents.db`.
+- `scripts/generate_incidents.py`: seeded generation, planted patterns, hand-written symptom texts (`symptom_texts.csv`), checks with pandas; builds `incidents.db`.
 - `match_symptom`, `get_asset`, `lookup_fault_table`, `query_incidents`, `asset_stats`, `check_parts`, with unit tests.
 - Provides `data/eval/history_facts.json` (planted patterns and exact answers) to Person 4.
 

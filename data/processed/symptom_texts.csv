@@ -1,0 +1,89 @@
+incident_id,asset_id,date,symptom_id,step,symptom_text
+INC-0002,GEN-05,2024-12-09,10,5,GEN-05 oil pressure dropping toward 20 psi after an hour under load; coolant temp also creeping up.
+INC-0007,GEN-05,2025-01-01,5,3,"GEN-05 running rough and misfiring, rpm hunting up and down under load."
+INC-0008,GEN-01,2025-01-02,12,1,GEN-01 battery charge ammeter stuck at zero all shift; the cold morning start was slow.
+INC-0009,GEN-05,2025-01-20,6,2,"GEN-05 can't hold full rated load, engine bogs down above 70 %."
+INC-0010,GEN-03,2025-01-25,15,1,GEN-03 voltage reads fine but the HERTZ meter is pegged off scale.
+INC-0011,GEN-03,2025-02-01,14,1,GEN-03 AC voltmeter showing about 190 V instead of 208 V on the main bus.
+INC-0012,GEN-05,2025-02-06,6,2,"Loss of power again on GEN-05, engine labours when the camp kitchen comes online."
+INC-0013,GEN-01,2025-02-08,11,2,"GEN-01 temperature warning on during a long run, gauge near the red zone."
+INC-0014,GEN-01,2025-02-11,1,1,"GEN-01 won't crank, nothing happens at START on a freezing February morning."
+INC-0015,GEN-05,2025-03-01,10,1,GEN-05 oil pressure reading only 18 psi at operating speed.
+INC-0017,GEN-02,2025-03-07,15,1,Frequency meter off scale on GEN-02 although AC volts look right.
+INC-0018,GEN-02,2025-03-10,11,5,"GEN-02 overheating in the afternoon, temperature light on after about 90 minutes under load."
+INC-0019,GEN-03,2025-03-11,14,1,"Low AC voltage on GEN-03 again, lights dimming in the workshop."
+INC-0022,GEN-03,2025-03-22,5,2,GEN-03 engine stumbling and misfiring at mid load.
+INC-0023,GEN-05,2025-03-25,2,3,GEN-05 turns over normally but will not start after several attempts.
+INC-0026,GEN-05,2025-04-11,5,1,"GEN-05 running unevenly, misfires whenever the load changes."
+INC-0027,GEN-02,2025-04-15,12,2,GEN-02 battery charge ammeter shows little or no charge during the run.
+INC-0028,GEN-04,2025-04-23,8,1,"Bluish-white smoke from the GEN-04 stack, worse at light load."
+INC-0029,GEN-05,2025-04-27,19,1,"No power at the GEN-05 convenience outlet, hand tools won't run."
+INC-0030,GEN-05,2025-05-23,6,2,"GEN-05 losing power under load, can't reach rated output."
+INC-0033,GEN-02,2025-06-13,17,1,GEN-02 HERTZ needle swinging back and forth while the load is steady.
+INC-0034,GEN-04,2025-06-13,5,2,GEN-04 surging and misfiring intermittently during the morning run.
+INC-0035,GEN-04,2025-06-15,6,1,"GEN-04 sluggish, will not carry its usual load."
+INC-0036,GEN-05,2025-06-16,6,1,"Power drop on GEN-05 this afternoon, engine sounds strained under load."
+INC-0039,GEN-05,2025-07-02,14,2,"GEN-05 voltmeter reads low voltage, around 105 V on the 120 V circuit."
+INC-0041,GEN-01,2025-07-08,11,3,"GEN-01 temperature light came on during the July heat, engine running hot."
+INC-0042,GEN-05,2025-07-19,5,2,"GEN-05 misfiring again, engine rough at all loads."
+INC-0043,GEN-01,2025-07-23,18,2,GEN-01 AC CIRCUIT INTERRUPTER lamp stays dark after closing the interrupter.
+INC-0044,GEN-01,2025-08-01,12,1,Battery charge ammeter at zero on GEN-01 since startup.
+INC-0045,GEN-02,2025-08-06,12,1,"GEN-02 batteries not charging, ammeter needle does not move."
+INC-0046,GEN-05,2025-08-07,1,1,GEN-05 does not crank at all when the operator turns to START.
+INC-0047,GEN-03,2025-08-12,14,1,"GEN-03 output voltage low, about 110 V measured at the panel receptacle."
+INC-0048,GEN-05,2025-08-25,3,1,GEN-05 fires up but dies as soon as the MASTER SWITCH is let go.
+INC-0051,GEN-01,2025-09-12,17,1,GEN-01 frequency meter fluctuating between 58 and 62 Hz.
+INC-0053,GEN-05,2025-09-16,17,1,"HERTZ reading unstable on GEN-05, needle jumping."
+INC-0056,GEN-05,2025-10-09,13,1,GEN-05 battery charge ammeter still showing high charge after a full day of running.
+INC-0057,GEN-01,2025-10-26,10,1,"GEN-01 low oil pressure warning, gauge around 20 psi at rated speed."
+INC-0058,GEN-05,2025-11-01,6,3,"GEN-05 won't develop full power, engine labouring and very hot at the rear."
+INC-0059,GEN-01,2025-11-05,5,1,GEN-01 engine running rough and popping at idle.
+INC-0060,GEN-01,2025-11-10,4,2,"GEN-01 stopped suddenly mid-shift under load, no warning beforehand."
+INC-0061,GEN-03,2025-11-13,6,3,"GEN-03 sluggish, cannot take full load, rpm sags."
+INC-0062,GEN-05,2025-11-20,11,2,"GEN-05 coolant temperature light on, engine overheating under load."
+INC-0063,GEN-02,2025-11-28,12,1,"GEN-02 battery charge reading zero, batteries weak the next morning."
+INC-0066,GEN-05,2025-12-12,6,2,"GEN-05 down on power again, can't hold the night load."
+INC-0069,GEN-05,2025-12-28,5,1,"GEN-05 runs erratically, misfiring at idle and under load."
+INC-0071,GEN-05,2026-01-15,5,1,"Rough running on GEN-05, engine hesitates when load is applied."
+INC-0072,GEN-03,2026-01-17,1,1,"GEN-03 no crank in the cold this morning, starter silent."
+INC-0073,GEN-02,2026-01-21,7,1,Knocking from the GEN-02 engine at operating speed.
+INC-0074,GEN-02,2026-01-25,1,1,"GEN-02 won't turn over on a freezing morning, nothing at START."
+INC-0075,GEN-04,2026-02-06,11,3,"GEN-04 running hot, temperature indicator in the red after a long run."
+INC-0076,GEN-05,2026-02-06,5,1,"GEN-05 misfires and runs unevenly, worse while warming up."
+INC-0077,GEN-02,2026-02-07,2,1,"GEN-02 cranks normally but won't fire; frost on the enclosure, about 25 °F outside."
+INC-0078,GEN-02,2026-02-15,12,2,GEN-02 battery ammeter showing no charge while running.
+INC-0079,GEN-05,2026-02-22,12,1,"GEN-05 ammeter shows no charge, batteries drained overnight."
+INC-0080,GEN-04,2026-03-05,10,3,GEN-04 oil pressure dropped to about 20 psi and the engine was running hot.
+INC-0083,GEN-05,2026-03-16,14,2,"GEN-05 AC output low, voltmeter reading about 190 V on the 208 V side."
+INC-0085,GEN-03,2026-03-24,18,1,GEN-03 AC CIRCUIT INTERRUPTER light does not come on with the interrupter closed.
+INC-0087,GEN-02,2026-03-30,2,3,"GEN-02 cranks over but never starts, tried three times."
+INC-0088,GEN-05,2026-04-05,16,1,"GEN-05 AC voltmeter needle swinging, output voltage unstable."
+INC-0090,GEN-01,2026-04-14,5,2,"GEN-01 surging and misfiring, uneven running at half load."
+INC-0091,GEN-05,2026-04-28,7,2,Metallic knocking from the GEN-05 engine compartment at all speeds.
+INC-0092,GEN-01,2026-05-13,12,2,GEN-01 battery charge ammeter reading close to zero during operation.
+INC-0093,GEN-05,2026-05-18,6,1,"GEN-05 can't pull full rated load, engine bogging down."
+INC-0094,GEN-04,2026-06-03,10,1,"GEN-04 oil pressure gauge low, around 22 psi after warm-up."
+INC-0095,GEN-02,2026-06-06,10,4,GEN-02 oil pressure below 25 psi and engine temperature rising under load.
+INC-0096,GEN-05,2026-06-09,5,2,GEN-05 rough running and misfires again under load.
+INC-0097,GEN-03,2026-06-13,11,2,"GEN-03 coolant temp light came on after about 2 h under load, gauge in the red; shut down to cool."
+INC-0102,GEN-05,2026-07-03,13,2,"GEN-05 charge ammeter stays high after hours of running, batteries hot to the touch."
+INC-0104,GEN-02,2026-07-08,7,1,GEN-02 knocking noise from the engine under load.
+INC-0105,GEN-02,2026-07-14,16,1,"GEN-02 AC volts fluctuating, voltmeter needle unsteady."
+INC-0106,GEN-05,2026-07-29,15,1,"GEN-05 volts normal but frequency meter pegged high, off the scale."
+INC-0107,GEN-01,2026-08-02,10,1,GEN-01 oil pressure down to 18 psi during a 24-hour run.
+INC-0108,GEN-03,2026-08-12,11,2,"Overheating again on GEN-03, temperature warning after 3 h at high load; second time this summer."
+INC-0109,GEN-01,2026-08-14,4,1,"GEN-01 quit abruptly during the night shift, restarted but stopped again."
+INC-0110,GEN-05,2026-08-21,9,1,Heavy black smoke from the GEN-05 exhaust under load.
+INC-0112,GEN-05,2026-09-08,5,1,GEN-05 misfiring and running rough at low load.
+INC-0115,GEN-03,2026-09-16,12,2,"GEN-03 battery charge ammeter reading near zero while running, other gauges normal."
+INC-0118,GEN-06,2026-09-24,10,1,"GEN-06 low oil pressure light on its first long run, gauge about 20 psi."
+INC-0119,GEN-03,2026-09-26,12,3,"GEN-03 battery charge needle at zero again, ten days after the last report."
+INC-0120,GEN-05,2026-09-27,11,1,"GEN-05 coolant temperature warning on, engine overheating in the afternoon."
+INC-0122,GEN-03,2026-10-04,2,3,"GEN-03 cranks fine but won't catch, several attempts made."
+INC-0123,GEN-02,2026-10-06,6,2,"GEN-02 weak under load, output drops when the pumps start."
+INC-0124,GEN-05,2026-10-17,5,1,"GEN-05 runs erratically, misfires at idle."
+INC-0125,GEN-01,2026-10-21,9,1,Black smoke from the GEN-01 exhaust stack under heavy load.
+INC-0126,GEN-03,2026-10-21,11,2,"GEN-03 running hot again under load, coolant temp light on after roughly 2 hours."
+INC-0127,GEN-03,2026-10-25,1,1,"GEN-03 does not crank at all, nothing happens at START."
+INC-0128,GEN-05,2026-11-05,19,1,"No voltage at the GEN-05 convenience receptacle, panel otherwise fine."
+INC-0129,GEN-05,2026-11-21,11,5,"GEN-05 overheating, temperature light came on after about 2 hours under load."
