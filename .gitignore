@@ -12,3 +12,10 @@ CLAUDE.md
 
 # Virtual environments
 .venv
+
+# Agent checkpoints
+data/checkpoints.sqlite*
+work_orders/*.md
+
+# Environment
+.env
