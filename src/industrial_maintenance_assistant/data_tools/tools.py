@@ -4,7 +4,60 @@ lookup_fault_table, query_incidents and asset_stats are LLM tools of diagnose_ag
 check_parts is called by the executor node; match_symptom and get_asset by intake.
 """
 
+import difflib
+import re
+from functools import lru_cache
 from typing import TypedDict
+
+import numpy as np
+import pandas as pd
+from langchain_ollama import OllamaEmbeddings
+
+from industrial_maintenance_assistant import config
+from industrial_maintenance_assistant.data_tools.store import (
+    load_assets,
+    load_faults,
+    load_inventory,
+)
+
+ASSET_KEYS = ["asset_id", "model", "location", "in_service_date", "operating_hours"]
+FAULT_STEP_KEYS = [
+    "symptom_id",
+    "symptom",
+    "step",
+    "test_or_inspection",
+    "corrective_action",
+    "cause",
+    "parts",
+    "wp",
+    "page",
+]
+PART_SEPARATOR = "; "
+SIMILARITY_DECIMALS = 4
+# difflib ratio needed to accept a misspelt part name ("air cleaner elemnt").
+PART_MATCH_CUTOFF = 0.6
+
+_NUMBER_WORDS = {
+    word: n
+    for n, word in enumerate(
+        ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"], 1
+    )
+}
+_ORDINAL_WORDS = {
+    word: n
+    for n, word in enumerate(
+        ["first", "second", "third", "fourth", "fifth", "sixth"]
+        + ["seventh", "eighth", "ninth", "tenth"],
+        1,
+    )
+}
+_GEN = r"gen(?:erator|[\s_-]*set)?"
+# "gen3", "GEN-03", "generator 3", "genset #3", "gen three"
+_ASSET_BY_NUMBER = re.compile(rf"{_GEN}[\s_#-]*(\d+|{'|'.join(_NUMBER_WORDS)})")
+# "third generator", "the 3rd gen"
+_ASSET_BY_ORDINAL = re.compile(
+    rf"(?:the\s+)?(\d+(?:st|nd|rd|th)|{'|'.join(_ORDINAL_WORDS)})[\s_-]*{_GEN}"
+)
 
 
 class Asset(TypedDict):
@@ -18,7 +71,10 @@ class Asset(TypedDict):
 
 
 class FaultStep(TypedDict):
-    """One test/inspection step of the troubleshooting procedures (a row of faults.csv)."""
+    """One test/inspection step of the troubleshooting procedures (a row of faults.csv).
+
+    parts lists the inventory items the step usually consumes (empty if none).
+    """
 
     symptom_id: int
     symptom: str
@@ -26,6 +82,7 @@ class FaultStep(TypedDict):
     test_or_inspection: str
     corrective_action: str
     cause: str
+    parts: list[str]
     wp: str
     page: int
 
@@ -83,6 +140,14 @@ class AssetStats(TypedDict):
     repeat_failure: bool
 
 
+class SymptomCandidate(TypedDict):
+    """One malfunction of the manual proposed for a symptom description, with its score."""
+
+    symptom_id: int
+    symptom: str
+    similarity: float
+
+
 class PartAvailability(TypedDict):
     """Stock of one requested item. None means unknown item; quantity 0 means no stock."""
 
@@ -92,43 +157,80 @@ class PartAvailability(TypedDict):
     lead_time_days: int | None
 
 
-def match_symptom(text: str) -> tuple[int | None, float]:
-    """Map a free-text symptom to one of the 19 malfunctions of the manual.
+def match_symptom(text: str, k: int = config.SYMPTOM_CANDIDATES) -> list[SymptomCandidate]:
+    """Propose the malfunctions of the manual that best match a free-text symptom.
 
-    Compares the embedding of the text with a description of each malfunction
-    (cosine similarity).
+    First layer of the intake node: it gives the candidates, and the intake LLM picks
+    one of them (or none) by reading the technician's sentence. The top 3 contained
+    the right malfunction for all 43 calibration sentences, the top 1 for 36.
+
+    Args:
+        text: Symptom as written by the technician.
+        k: Number of candidates to return.
+
+    Returns:
+        Up to k candidates (symptom_id, symptom title, similarity), best first.
+        Empty when the text is blank or when even the best similarity is below
+        config.SYMPTOM_MATCH_THRESHOLD: the symptom is not in the manual.
+
+    Raises:
+        ValueError: If k is smaller than 1.
+    """
+    if k < 1:
+        raise ValueError(f"k must be at least 1, got {k}.")
+    ranked = rank_symptoms(text)
+    if not ranked or ranked[0]["similarity"] < config.SYMPTOM_MATCH_THRESHOLD:
+        return []
+    return ranked[:k]
+
+
+def rank_symptoms(text: str) -> list[SymptomCandidate]:
+    """Rank the 19 malfunctions by cosine similarity with a symptom description.
+
+    No threshold is applied; match_symptom and the calibration script build on it.
 
     Args:
         text: Symptom as written by the technician.
 
     Returns:
-        (symptom_id, similarity). symptom_id is None when the best similarity is
-        below config.SYMPTOM_MATCH_THRESHOLD.
+        All malfunctions, best first; empty if text is blank.
     """
-    # TODO(phase 4): replace stub
-    return 11, 0.78
+    if not text.strip():
+        return []
+    symptom_ids, titles, matrix = _symptom_matrix()
+    query = np.array(_embedder().embed_query(config.EMBED_QUERY_PREFIX + text))
+    # Rows of the matrix have unit length, so the dot product is the cosine similarity.
+    similarities = matrix @ (query / np.linalg.norm(query))
+    order = np.argsort(-similarities, kind="stable")
+    return [
+        {
+            "symptom_id": symptom_ids[i],
+            "symptom": titles[i],
+            "similarity": round(float(similarities[i]), SIMILARITY_DECIMALS),
+        }
+        for i in order
+    ]
 
 
 def get_asset(asset_id: str) -> Asset | None:
     """Look up one generator of the fleet.
 
-    Accepts loose spellings of the id, such as "gen3", "GEN 3" or "gen-03".
+    Accepts loose spellings of the id: "GEN-03", "gen3", "generator 3", "genset #3",
+    "gen three", "third generator" or "3rd gen".
 
     Args:
-        asset_id: Machine id.
+        asset_id: Machine id, as written by the technician or extracted by intake.
 
     Returns:
         Dict with asset_id, model, location, in_service_date and operating_hours,
         or None if the machine is not in the fleet.
     """
-    # TODO(phase 4): replace stub
-    return {
-        "asset_id": "GEN-03",
-        "model": "MEP-803A",
-        "location": "Site B, generator shelter 1",
-        "in_service_date": "2019-04-15",
-        "operating_hours": 6120,
-    }
+    number = _asset_number(asset_id)
+    if number is None:
+        return None
+    assets = load_assets()
+    rows = assets[assets["asset_id"] == f"GEN-{number:02d}"]
+    return _records(rows, ASSET_KEYS)[0] if not rows.empty else None
 
 
 def lookup_fault_table(
@@ -145,55 +247,32 @@ def lookup_fault_table(
 
     Returns:
         Steps in order. Each has symptom_id, symptom, step, test_or_inspection,
-        corrective_action, cause (short name), wp and page. Empty list if the
-        description matches no malfunction.
+        corrective_action, cause (short name), parts (inventory items the step
+        usually consumes; pass them to check_parts), wp and page. Empty list if
+        the description matches no malfunction.
 
     Raises:
         ValueError: If neither argument is given, or symptom_id is outside 1..19.
     """
-    # TODO(phase 4): replace stub
-    title = "COOLANT TEMPERATURE indicator indicates engine overheating."
-    steps = [
-        (
-            "Check for generator set overload by checking the ammeter (PERCENT RATED "
-            "CURRENT) on the control panel assembly, refer to WP 0004, Table 1.",
-            "If unable to adjust, notify next higher maintenance level.",
-            "Generator set overload",
-        ),
-        (
-            "Check coolant level.",
-            "If low, add coolant, refer to WP 0015, Servicing. If full, go to Step 3.",
-            "Low coolant level",
-        ),
-        (
-            "Check for low lubrication oil level.",
-            "If necessary add oil, refer to LO 9-6115-642-12. If full, go to Step 4.",
-            "Low oil level",
-        ),
-        (
-            "Check for obstruction in air intake system.",
-            "If obstructions are found, remove debris. If no obstructions are found, go to Step 5.",
-            "Air intake obstruction",
-        ),
-        (
-            "Check for loose fan belt.",
-            "If loose, notify next higher maintenance level.",
-            "Loose fan belt",
-        ),
-    ]
-    return [
-        {
-            "symptom_id": 11,
-            "symptom": title,
-            "step": number,
-            "test_or_inspection": test,
-            "corrective_action": action,
-            "cause": cause,
-            "wp": "0009",
-            "page": 77,
-        }
-        for number, (test, action, cause) in enumerate(steps, start=1)
-    ]
+    if symptom_id is None and symptom is None:
+        raise ValueError("Give symptom_id (1 to 19) or a symptom description.")
+    if symptom_id is None:
+        candidates = match_symptom(symptom or "", k=1)
+        if not candidates:
+            return []
+        symptom_id = candidates[0]["symptom_id"]
+    faults = load_faults()
+    first, last = int(faults["symptom_id"].min()), int(faults["symptom_id"].max())
+    if not first <= symptom_id <= last:
+        raise ValueError(
+            f"Unknown symptom_id {symptom_id}. Valid ids: {first} to {last} "
+            "(troubleshooting index, WP 0008)."
+        )
+    rows = faults[faults["symptom_id"] == symptom_id].sort_values("step")
+    steps = _records(rows, FAULT_STEP_KEYS)
+    for step in steps:
+        step["parts"] = step["parts"].split(PART_SEPARATOR) if step["parts"] else []
+    return steps
 
 
 def query_incidents(
@@ -311,5 +390,83 @@ def check_parts(parts: list[str]) -> list[PartAvailability]:
         quantity and lead_time_days are null for unknown items; quantity 0 means
         out of stock.
     """
-    # TODO(phase 4): replace stub
-    return [{"item": part, "in_stock": True, "quantity": 6, "lead_time_days": 2} for part in parts]
+    inventory = load_inventory().set_index("item")
+    items = list(inventory.index)
+    result: list[PartAvailability] = []
+    for part in parts:
+        item = _find_item(part, items)
+        if item is None:
+            result.append(
+                {"item": part, "in_stock": False, "quantity": None, "lead_time_days": None}
+            )
+            continue
+        quantity = int(inventory.at[item, "quantity"])
+        lead_time = int(inventory.at[item, "lead_time_days"])
+        result.append(
+            {
+                "item": item,
+                "in_stock": quantity > 0,
+                "quantity": quantity,
+                "lead_time_days": lead_time,
+            }
+        )
+    return result
+
+
+def _records(rows: pd.DataFrame, keys: list[str]) -> list:
+    """Convert DataFrame rows to plain dicts with only the given keys (JSON-safe types)."""
+    return rows[keys].to_dict(orient="records")
+
+
+@lru_cache(maxsize=1)
+def _embedder() -> OllamaEmbeddings:
+    """Return the Ollama embedding client, created once (lru_cache)."""
+    return OllamaEmbeddings(model=config.EMBED_MODEL, base_url=config.OLLAMA_BASE_URL)
+
+
+@lru_cache(maxsize=1)
+def _symptom_matrix() -> tuple[list[int], list[str], np.ndarray]:
+    """Embed the title of each malfunction once per process (lru_cache).
+
+    Only the title: adding the test texts diluted it and tied overheating (11) with
+    "cranks but fails to start" (2) in the Phase 4 calibration.
+
+    Returns:
+        The symptom ids, their titles and a matrix with one unit-length row per title.
+    """
+    titles = load_faults().groupby("symptom_id", sort=True)["symptom"].first()
+    vectors = np.array(
+        _embedder().embed_documents([config.EMBED_DOCUMENT_PREFIX + title for title in titles])
+    )
+    unit_rows = vectors / np.linalg.norm(vectors, axis=1, keepdims=True)
+    return [int(i) for i in titles.index], list(titles), unit_rows
+
+
+def _asset_number(text: str) -> int | None:
+    """Read the machine number from "gen3", "generator three", "third genset", etc."""
+    cleaned = text.strip().lower()
+    if match := _ASSET_BY_NUMBER.fullmatch(cleaned):
+        token = match.group(1)
+        return int(token) if token.isdigit() else _NUMBER_WORDS[token]
+    if match := _ASSET_BY_ORDINAL.fullmatch(cleaned):
+        token = match.group(1)
+        return int(token[:-2]) if token[0].isdigit() else _ORDINAL_WORDS[token]
+    return None
+
+
+def _find_item(name: str, items: list[str]) -> str | None:
+    """Find an inventory item: exact (case-insensitive), then substring, then close spelling.
+
+    When several items contain the name, the first in inventory order is returned.
+    """
+    wanted = name.strip().lower()
+    if not wanted:
+        return None
+    lowered = [item.lower() for item in items]
+    if wanted in lowered:
+        return items[lowered.index(wanted)]
+    for item, low in zip(items, lowered, strict=True):
+        if wanted in low:
+            return item
+    close = difflib.get_close_matches(wanted, lowered, n=1, cutoff=PART_MATCH_CUTOFF)
+    return items[lowered.index(close[0])] if close else None

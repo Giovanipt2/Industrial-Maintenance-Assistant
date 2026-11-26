@@ -1,0 +1,53 @@
+{"id": "S01", "text": "Nothing happens when I try to start it, the engine doesn't even turn over", "expected_symptom_id": 1, "verified": false}
+{"id": "S02", "text": "Starter won't crank the engine at all, totally dead", "expected_symptom_id": 1, "verified": false}
+{"id": "S03", "text": "Engine does not rotate when starting, no cranking sound", "expected_symptom_id": 1, "verified": false}
+{"id": "S04", "text": "Starter turns the engine but it never fires up", "expected_symptom_id": 2, "verified": false}
+{"id": "S05", "text": "Engine cranks fine but won't catch and run", "expected_symptom_id": 2, "verified": false}
+{"id": "S06", "text": "It turns over and over but doesn't start, cold morning", "expected_symptom_id": 2, "verified": false}
+{"id": "S07", "text": "Runs while I hold the switch in START but dies as soon as I let go", "expected_symptom_id": 3, "verified": false}
+{"id": "S08", "text": "Engine fires up then shuts off the moment I release the master switch", "expected_symptom_id": 3, "verified": false}
+{"id": "S09", "text": "Engine just quit in the middle of operation, no warning", "expected_symptom_id": 4, "verified": false}
+{"id": "S10", "text": "Generator shut down unexpectedly while running a load", "expected_symptom_id": 4, "verified": false}
+{"id": "S11", "text": "Unit died abruptly after an hour of normal running", "expected_symptom_id": 4, "verified": false}
+{"id": "S12", "text": "Engine is running rough and sputtering", "expected_symptom_id": 5, "verified": false}
+{"id": "S13", "text": "Misfiring and uneven running, RPM keeps surging", "expected_symptom_id": 5, "verified": false}
+{"id": "S14", "text": "Engine stumbles and runs irregularly under load", "expected_symptom_id": 5, "verified": false}
+{"id": "S15", "text": "Engine feels weak, can't pull the full load", "expected_symptom_id": 6, "verified": false}
+{"id": "S16", "text": "Generator bogs down and loses power when the load goes up", "expected_symptom_id": 6, "verified": false}
+{"id": "S17", "text": "Loud knocking noise coming from the engine", "expected_symptom_id": 7, "verified": false}
+{"id": "S18", "text": "Heavy metallic banging inside the engine block", "expected_symptom_id": 7, "verified": false}
+{"id": "S19", "text": "Bluish smoke coming out of the exhaust pipe", "expected_symptom_id": 8, "verified": false}
+{"id": "S20", "text": "White smoke from the exhaust after starting", "expected_symptom_id": 8, "verified": false}
+{"id": "S21", "text": "Thick black smoke coming out of the exhaust", "expected_symptom_id": 9, "verified": false}
+{"id": "S22", "text": "Exhaust is sooty and dark under load", "expected_symptom_id": 9, "verified": false}
+{"id": "S23", "text": "Oil pressure gauge reading way too low", "expected_symptom_id": 10, "verified": false}
+{"id": "S24", "text": "Low oil pressure warning while running", "expected_symptom_id": 10, "verified": false}
+{"id": "S25", "text": "GEN-03 temperature light came on, engine running hot after 2 hours under load", "expected_symptom_id": 11, "verified": false}
+{"id": "S26", "text": "Engine is overheating, coolant temp gauge in the red", "expected_symptom_id": 11, "verified": false}
+{"id": "S27", "text": "High temperature alarm, the engine is way too hot", "expected_symptom_id": 11, "verified": false}
+{"id": "S28", "text": "Battery charge ammeter shows zero while the set is running", "expected_symptom_id": 12, "verified": false}
+{"id": "S29", "text": "Batteries are not being charged, ammeter stays at no charge", "expected_symptom_id": 12, "verified": false}
+{"id": "S30", "text": "Battery charge meter shows heavy overcharging after running all day", "expected_symptom_id": 13, "verified": false}
+{"id": "S31", "text": "Charging ammeter stays very high even after hours of operation", "expected_symptom_id": 13, "verified": false}
+{"id": "S32", "text": "AC voltage output is too low on the voltmeter", "expected_symptom_id": 14, "verified": false}
+{"id": "S33", "text": "Voltmeter reads below normal, voltage is low", "expected_symptom_id": 14, "verified": false}
+{"id": "S34", "text": "Voltage looks normal but the hertz meter is pegged off scale", "expected_symptom_id": 15, "verified": false}
+{"id": "S35", "text": "Frequency meter is off the scale even though volts AC are correct", "expected_symptom_id": 15, "verified": false}
+{"id": "S36", "text": "AC voltmeter needle keeps jumping up and down", "expected_symptom_id": 16, "verified": false}
+{"id": "S37", "text": "Output voltage is unstable, the volts keep swinging", "expected_symptom_id": 16, "verified": false}
+{"id": "S38", "text": "Frequency meter is unstable, hertz going up and down", "expected_symptom_id": 17, "verified": false}
+{"id": "S39", "text": "Hz reading keeps fluctuating while running", "expected_symptom_id": 17, "verified": false}
+{"id": "S40", "text": "AC circuit interrupter indicator does not light when I close the breaker switch", "expected_symptom_id": 18, "verified": false}
+{"id": "S41", "text": "The circuit interrupter lamp stays off after closing the AC switch", "expected_symptom_id": 18, "verified": false}
+{"id": "S42", "text": "Nothing comes out of the convenience outlet, no power at the receptacle", "expected_symptom_id": 19, "verified": false}
+{"id": "S43", "text": "The utility socket on the panel has no voltage", "expected_symptom_id": 19, "verified": false}
+{"id": "S44", "text": "The paint on the enclosure is peeling", "expected_symptom_id": null, "verified": false}
+{"id": "S45", "text": "Trailer tire looks flat and the hitch is rusty", "expected_symptom_id": null, "verified": false}
+{"id": "S46", "text": "Fuel is leaking from the tank drain valve", "expected_symptom_id": null, "verified": false}
+{"id": "S47", "text": "The access door latch is broken and won't close", "expected_symptom_id": null, "verified": false}
+{"id": "S48", "text": "Cable lugs on the load terminals look corroded", "expected_symptom_id": null, "verified": false}
+{"id": "S49", "text": "Rodents chewed the insulation in the cable box", "expected_symptom_id": null, "verified": false}
+{"id": "S50", "text": "When is the next quarterly PMCS due for this unit?", "expected_symptom_id": null, "verified": false}
+{"id": "S51", "text": "The data plate on the side is unreadable", "expected_symptom_id": null, "verified": false}
+{"id": "S52", "text": "Excessive vibration of the whole skid while running", "expected_symptom_id": null, "verified": false}
+{"id": "S53", "text": "The control panel cover glass is cracked", "expected_symptom_id": null, "verified": false}

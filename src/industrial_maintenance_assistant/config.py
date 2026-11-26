@@ -38,6 +38,9 @@ WORK_ORDERS_DIR = PROJECT_ROOT / "work_orders"
 OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
 LLM_MODEL = os.getenv("LLM_MODEL", "qwen2.5:7b")
 EMBED_MODEL = os.getenv("EMBED_MODEL", "nomic-embed-text")
+# nomic-embed-text expects a task prefix: documents and queries are embedded differently.
+EMBED_DOCUMENT_PREFIX = "search_document: "
+EMBED_QUERY_PREFIX = "search_query: "
 
 # "Today" for the incident history, fixed so that counts and windows are reproducible.
 AS_OF_DATE = date.fromisoformat(os.getenv("AS_OF_DATE", "2026-11-30"))
@@ -49,7 +52,11 @@ SEARCH_CANDIDATES = 20
 RRF_K = 60
 CHROMA_COLLECTION = "tm_9_6115_642_10"
 
-# Provisional: calibrated in Phase 4 on hand-written technician sentences.
-SYMPTOM_MATCH_THRESHOLD = 0.5
+# Calibrated in Phase 4 on 43 in-manual and 10 out-of-manual technician sentences: any value
+# from 0.54 to 0.59 keeps all 36 correct matches and rejects 9 of 10 out-of-manual ones;
+# 0.55 sits at the low end to favour recall (the demo sentence scores 0.604).
+SYMPTOM_MATCH_THRESHOLD = 0.55
+# match_symptom returns this many candidates; the right one was in the top 3 for 43/43.
+SYMPTOM_CANDIDATES = 3
 # Two corrective incidents of the same symptom this close count as a repeat failure.
 REPEAT_FAILURE_DAYS = 90

@@ -22,7 +22,7 @@ from industrial_maintenance_assistant.knowledge.search import render_page, searc
 
 # Exact types (not isinstance) so that bool is not accepted as int and numpy scalars,
 # which subclass float, are rejected.
-STR, INT, FLOAT, BOOL, DICT = (str,), (int,), (float,), (bool,), (dict,)
+STR, INT, FLOAT, BOOL, DICT, LIST = (str,), (int,), (float,), (bool,), (dict,), (list,)
 NONE = (type(None),)
 
 DATE_PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -53,6 +53,7 @@ FAULT_STEP = {
     "test_or_inspection": STR,
     "corrective_action": STR,
     "cause": STR,
+    "parts": LIST,
     "wp": STR,
     "page": INT,
 }
@@ -89,6 +90,7 @@ LAST_INTERVENTION = {
     "wo_id": STR,
     "resolved": BOOL,
 }
+SYMPTOM_CANDIDATE = {"symptom_id": INT, "symptom": STR, "similarity": FLOAT}
 PART_AVAILABILITY = {
     "item": STR,
     "in_stock": BOOL,
@@ -131,13 +133,15 @@ def test_render_page_rejects_out_of_range(page: int) -> None:
         render_page(page)
 
 
+@pytest.mark.ollama
 def test_match_symptom_contract() -> None:
-    result = match_symptom("the engine is overheating")
-    assert type(result) is tuple and len(result) == 2
-    symptom_id, similarity = result
-    assert type(symptom_id) in INT + NONE
-    assert type(similarity) in FLOAT
-    _check_json_safe(result)
+    candidates = match_symptom("the engine is overheating", k=3)
+    assert isinstance(candidates, list) and 1 <= len(candidates) <= 3
+    for candidate in candidates:
+        _check_record(candidate, SYMPTOM_CANDIDATE)
+    similarities = [candidate["similarity"] for candidate in candidates]
+    assert similarities == sorted(similarities, reverse=True)
+    _check_json_safe(candidates)
 
 
 def test_get_asset_contract() -> None:
@@ -154,6 +158,7 @@ def test_lookup_fault_table_contract() -> None:
     for step in steps:
         _check_record(step, FAULT_STEP)
         assert WP_PATTERN.match(step["wp"])
+        assert all(type(part) in STR for part in step["parts"])
     _check_json_safe(steps)
 
 

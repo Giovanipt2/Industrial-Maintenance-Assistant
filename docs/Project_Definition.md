@@ -11,6 +11,7 @@ This document is the shared reference for the group. Read it end to end once: ev
 > 3. **Roles 1 and 2 are handled by one member** to build the whole data layer in one go. The roles and their contracts stay as written below.
 > 4. **New shared conventions** (page numbers, reference date, cause ids, who writes where): [section 6.3](#63-shared-conventions).
 > 5. **Small additions to the contracts:** `lookup_fault_table` also returns `cause`, and incidents carry the `step` of the fault table they match. Nothing was removed or renamed.
+> 6. **Contract changes of 26 Nov, afternoon (data layer, Phase 4):** `lookup_fault_table` also returns `parts` (inventory items each step consumes, to pass to `check_parts`), and `match_symptom` now returns the **top-3 candidate malfunctions** instead of a single id: the `intake` LLM picks one of them or none. See [6.4](#64-how-intake-picks-the-symptom).
 
 ---
 
@@ -78,7 +79,7 @@ Log columns: `incident_id, date, asset_id, type, symptom_id, step, symptom_text,
 
 | Node | Type | What it does | Goes to |
 |---|---|---|---|
-| `intake` | LLM (structured output) + code | Turns free text into `asset_id`, symptom, context; checks the machine exists; maps the symptom to one of the 19 malfunctions | `diagnose_agent`, or `handoff_to_expert` if info is missing |
+| `intake` | LLM (structured output) + code | Turns free text into `asset_id`, symptom, context; checks the machine exists (`get_asset`); gets the top-3 candidate malfunctions from `match_symptom` and lets the LLM pick one of them or none (see 6.4) | `diagnose_agent`, or `handoff_to_expert` if info is missing or the symptom is not in the manual |
 | `diagnose_agent` | LLM with tools (ReAct) | Decides which tools to call; returns up to 3 hypotheses, each with evidence (WP, page, incident ids) | `diagnose_tools`, `planner`, or `handoff_to_expert` |
 | `diagnose_tools` | Code (`ToolNode`) | Executes tool calls and stores evidence | `diagnose_agent` |
 | `planner` | LLM (structured output) | Writes the intervention plan; every step cites the manual | `executor` |
@@ -100,6 +101,7 @@ Log columns: `incident_id, date, asset_id, type, symptom_id, step, symptom_text,
 | Failure | What happens |
 |---|---|
 | Unknown or missing machine | `handoff_to_expert` ("insufficient information") |
+| Symptom not in the manual | `match_symptom` returns no candidate, or the `intake` LLM answers "none" → `handoff_to_expert` ("symptom not in the manual") |
 | Nothing relevant found | `handoff_to_expert` ("no evidence") |
 | Wrong tool or bad arguments | Error returned to the LLM; counts toward the limit |
 | Diagnosis loop | Max 6 tool calls, then `handoff_to_expert` |
@@ -123,12 +125,13 @@ def render_page(page: int) -> bytes:
     """PNG of a manual page, for the UI evidence cards."""
 
 # data_tools/tools.py  (role 2)
-def match_symptom(text: str) -> tuple[int | None, float]:
-    """-> (symptom_id, similarity) used by intake."""
+def match_symptom(text: str, k: int = 3) -> list[dict]:
+    """-> [{symptom_id, symptom, similarity}] best first, [] if not in the manual (see 6.4)."""
 def get_asset(asset_id: str) -> dict | None:
     """-> {asset_id, model, location, in_service_date, operating_hours} or None."""
 def lookup_fault_table(symptom_id: int | None = None, symptom: str | None = None) -> list[dict]:
-    """-> [{symptom_id, symptom, step, test_or_inspection, corrective_action, cause, wp, page}]"""
+    """-> [{symptom_id, symptom, step, test_or_inspection, corrective_action, cause, parts, wp, page}]
+       parts: inventory item names the step consumes, to pass to check_parts."""
 def query_incidents(asset_id: str, symptom_id: int | None = None,
                     since: str | None = None, limit: int = 20) -> list[dict]:
     """-> rows of the incident log (columns of section 4), newest first."""
@@ -154,7 +157,7 @@ Rule: if a contract must change, the owner announces it in the group chat **befo
 | Function | Called by |
 |---|---|
 | `search_manual`, `lookup_fault_table`, `query_incidents`, `asset_stats` | `diagnose_agent`, as LLM tools |
-| `check_parts` | `executor`, in code |
+| `check_parts` | `executor`, in code, with the `parts` of the planned steps (from `lookup_fault_table`) |
 | `match_symptom`, `get_asset` | `intake`, in code |
 | `render_page` | Streamlit |
 | writing a work order | `create_work_order` only, after approval; **never an LLM tool** |
@@ -173,6 +176,15 @@ Rules for the functions used as LLM tools:
 - **Reference date.** "Today" for the history is `AS_OF_DATE` (default `2026-11-30`, in `.env`), so counts and windows give the same answer every time.
 - **Who writes where.** `incidents.db` is versioned and read-only for the tools. The agent writes work orders and checkpoints in `data/runtime/` (git-ignored). Historical work orders are numbered `WO-0001` …; new ones continue after the highest existing number.
 - **Item names** in `incidents.parts_used` match `inventory.item` exactly.
+
+### 6.4 How intake picks the symptom
+
+Two layers, so that the decision comes from the embeddings **and** from the LLM, and the LLM cannot pick a malfunction the first layer did not propose:
+
+1. **`match_symptom(text, k=3)`** (data layer, embeddings): ranks the 19 malfunction titles by cosine similarity with the technician's sentence. If even the best one is below `config.SYMPTOM_MATCH_THRESHOLD` (0.55), it returns `[]` → `handoff_to_expert`.
+2. **`intake` LLM** (P3, structured output): receives the original sentence and the 3 candidates (title, rank, similarity) and answers one candidate `symptom_id` or `none`. Suggested instruction: *"Candidates are ranked by similarity; prefer the higher rank unless the description contradicts it. Answer none if no candidate describes the problem."* The code checks that the answer is one of the 3 ids or none (anything else → one retry, then handoff). `none` → `handoff_to_expert`.
+
+Why: embeddings miss negation and nuance. On 43 hand-written technician sentences the right malfunction was ranked first 36 times but was **always in the top 3**; the errors were "fails to crank" (1) read as "cranks but fails to start" (2) and "stops suddenly" (4) read as 3 or 13. The LLM resolves these by reading the sentence; restricting it to the 3 candidates prevents it from inventing a malfunction. Calibration data and script: `data/eval/symptom_match_calibration.jsonl`, `scripts/check_symptom_match.py`.
 
 ## 7. Evaluation
 
