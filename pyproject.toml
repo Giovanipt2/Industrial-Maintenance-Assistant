@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "LLM agent that diagnoses diesel generator failures from the technical manual and the incident history, plans the repair and writes the work order after supervisor approval."
 readme = "README.md"
 authors = [
-    { name = "Giovani Mambrim Leme", email = "giovanimambrimleme.@gmail.com" }
+    { name = "Giovani Mambrim Leme", email = "giovanimambrimleme@gmail.com" }
 ]
 requires-python = ">=3.12"
 dependencies = [
