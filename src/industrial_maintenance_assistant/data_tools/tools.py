@@ -69,7 +69,11 @@ class LastIntervention(TypedDict):
 
 
 class AssetStats(TypedDict):
-    """Failure statistics of one machine over a look-back window."""
+    """Failure statistics of one machine over a look-back window.
+
+    failures_by_symptom maps the manual's symptom text to its number of corrective
+    incidents in the window. last_intervention.symptom is None for a preventive record.
+    """
 
     failures_last_window: int
     failures_by_symptom: dict[str, int]
