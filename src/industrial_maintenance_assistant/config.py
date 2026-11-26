@@ -25,20 +25,6 @@ class Settings(BaseModel):
     langsmith_project: str = os.getenv("LANGSMITH_PROJECT", "industrial-maintenance-assistant")
     langsmith_tracing: bool = os.getenv("LANGSMITH_TRACING", "false").lower() == "true"
 
-    # MCP server configuration (Roles 1+2 serve tools over MCP)
-    mcp_servers: dict[str, dict] = {
-        "maintenance-data": {
-            "command": "python",
-            "args": ["-m", "src.data_tools.mcp_server"],
-            "transport": "stdio",
-        },
-        "knowledge": {
-            "command": "python",
-            "args": ["-m", "src.knowledge.mcp_server"],
-            "transport": "stdio",
-        },
-    }
-
     # Limits
     max_tool_calls: int = 6
     max_revisions: int = 2

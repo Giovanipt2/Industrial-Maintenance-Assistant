@@ -25,7 +25,7 @@ from industrial_maintenance_assistant.agent.state import AgentState
 from industrial_maintenance_assistant.agent.prompts import (
     intake_prompt, diagnose_prompt, planner_prompt, respond_prompt,
 )
-from industrial_maintenance_assistant.agent.mcp_client import mcp_manager, _get_direct_tools
+from industrial_maintenance_assistant.agent.direct_tools import get_available_tools, get_tool_by_name
 
 WORK_ORDERS_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -94,7 +94,7 @@ async def diagnose_agent(state: AgentState) -> AgentState:
     symptom = state.get("symptom") or ""
 
     prompt = diagnose_prompt(asset_id, equipment, symptom)
-    tools = mcp_manager.tools + _get_direct_tools()
+    tools = get_available_tools()
     llm_with_tools = llm.bind_tools(tools)
 
     messages = [SystemMessage(content=prompt)]
@@ -149,7 +149,7 @@ class DiagnoseToolsNode(ToolNode):
             tool_id = tool_call.get("id", str(uuid.uuid4()))
 
             tool_fn = None
-            for t in (mcp_manager.tools + _get_direct_tools()):
+            for t in get_available_tools():
                 if t.name == tool_name:
                     tool_fn = t
                     break
@@ -442,7 +442,7 @@ async def diagnose_tools(state: AgentState) -> AgentState:
         state["_next"] = "diagnose_agent"
         return state
 
-    available_tools = {t.name: t for t in (mcp_manager.tools + _get_direct_tools())}
+    available_tools = {t.name: t for t in get_available_tools()}
     tool_results = []
 
     for tool_call in last_ai.tool_calls:
