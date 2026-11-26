@@ -6,13 +6,11 @@ This document is the shared reference for the group. Read it end to end once: ev
 
 > **Update of 26 Nov — read this first**
 >
-> 1. **The tools are now served over MCP** (FastMCP servers + `langchain-mcp-adapters`, as in TP4 §5). The tools, their names and what they return do not change; only how the agent reaches them changes. See [section 6](#6-tools-contracts-and-mcp).
-> 2. **P3 and P4: the agent becomes async.** MCP tools can only be called with `ainvoke`, so the graph runs with `astream`, the checkpointer becomes `AsyncSqliteSaver` and the functions in `api.py` become `async`. Streamlit and the evaluation call them with `asyncio.run(...)`. See [6.3](#63-what-mcp-changes-for-p3-and-p4).
-> 3. **Repository layout:** the project is a `uv` package. Code lives in `src/industrial_maintenance_assistant/` (not `src/` directly), dependencies are in `pyproject.toml` + `uv.lock` (no `requirements.txt`), and installing is `uv sync`.
-> 4. **`AI_USAGE.md` must be at the repository root** (EDT1 brief). `docs/AI_Usage.md` will be moved there.
-> 5. **Roles 1 and 2 are handled by one member** to build the whole data layer in one go. The roles and their contracts stay as written below.
-> 6. **New shared conventions** (page numbers, reference date, cause ids, who writes where): [section 6.4](#64-shared-conventions).
-> 7. **Small additions to the contracts:** `lookup_fault_table` also returns `cause`, and incidents carry the `step` of the fault table they match. Nothing was removed or renamed.
+> 1. **Repository layout:** the project is a `uv` package. Code lives in `src/industrial_maintenance_assistant/` (not `src/` directly), dependencies are in `pyproject.toml` + `uv.lock` (no `requirements.txt`), and installing is `uv sync`.
+> 2. **`AI_USAGE.md` must be at the repository root** (EDT1 brief). `docs/AI_Usage.md` will be moved there.
+> 3. **Roles 1 and 2 are handled by one member** to build the whole data layer in one go. The roles and their contracts stay as written below.
+> 4. **New shared conventions** (page numbers, reference date, cause ids, who writes where): [section 6.3](#63-shared-conventions).
+> 5. **Small additions to the contracts:** `lookup_fault_table` also returns `cause`, and incidents carry the `step` of the fault table they match. Nothing was removed or renamed.
 
 ---
 
@@ -26,7 +24,7 @@ The agent does not repair anything. It does the investigation and the paperwork.
 
 | Requirement | Our answer |
 |---|---|
-| Tool use (≥ 2 tools, ≥ 1 not retrieval) | 5 tools served by 2 MCP servers: `search_manual` (retrieval) + `lookup_fault_table`, `query_incidents` (SQL), `asset_stats` (pandas), `check_parts` |
+| Tool use (≥ 2 tools, ≥ 1 not retrieval) | 5 tools: `search_manual` (retrieval) + `lookup_fault_table`, `query_incidents` (SQL), `asset_stats` (pandas), `check_parts` |
 | Knowledge (RAG or structured source) | RAG over the manual (ChromaDB + BM25) **and** an SQLite incident database |
 | Control (LangGraph or CrewAI) | LangGraph `StateGraph` with loops, branches and a pause |
 | Human-in-the-loop | `interrupt()` before writing the work order (the only irreversible action) |
@@ -76,15 +74,13 @@ Log columns: `incident_id, date, asset_id, type, symptom_id, step, symptom_text,
 
 ![System architecture](diagrams/system_architecture.png)
 
-The "Tools" column of the system diagram runs as two MCP servers (section 6): `manual` (knowledge) and `maintenance-data` (structured data).
-
 ### 5.1 Nodes
 
 | Node | Type | What it does | Goes to |
 |---|---|---|---|
 | `intake` | LLM (structured output) + code | Turns free text into `asset_id`, symptom, context; checks the machine exists; maps the symptom to one of the 19 malfunctions | `diagnose_agent`, or `handoff_to_expert` if info is missing |
 | `diagnose_agent` | LLM with tools (ReAct) | Decides which tools to call; returns up to 3 hypotheses, each with evidence (WP, page, incident ids) | `diagnose_tools`, `planner`, or `handoff_to_expert` |
-| `diagnose_tools` | Code (`ToolNode` over the MCP tools) | Executes tool calls and stores evidence | `diagnose_agent` |
+| `diagnose_tools` | Code (`ToolNode`) | Executes tool calls and stores evidence | `diagnose_agent` |
 | `planner` | LLM (structured output) | Writes the intervention plan; every step cites the manual | `executor` |
 | `executor` | Code | Loops over steps: checks parts, estimates duration (MTTR from history) | itself, then `validate` |
 | `validate` | Code | Every step has a valid manual reference, parts checked, safety warnings carried over; counts revisions | `human_approval`, `planner`, or `handoff_to_expert` after 2 revisions |
@@ -105,16 +101,15 @@ The "Tools" column of the system diagram runs as two MCP servers (section 6): `m
 |---|---|
 | Unknown or missing machine | `handoff_to_expert` ("insufficient information") |
 | Nothing relevant found | `handoff_to_expert` ("no evidence") |
-| Wrong tool or bad arguments | The tool raises a clear error, the MCP client returns it to the LLM; counts toward the limit |
+| Wrong tool or bad arguments | Error returned to the LLM; counts toward the limit |
 | Diagnosis loop | Max 6 tool calls, then `handoff_to_expert` |
 | Plan rejected / invalid twice | `handoff_to_expert` |
 | Invalid structured output | One retry with the parser error, then `handoff_to_expert` |
 | Part out of stock | Step marked "awaiting part"; supervisor decides |
-| MCP server does not start | The run fails fast with the server's error; `scripts/check_mcp.py` reproduces it |
 
-## 6. Tools (contracts) and MCP
+## 6. Tools (contracts)
 
-The tools are plain Python functions with fixed signatures. Two small MCP servers expose the ones the LLM calls; the agent loads them with `langchain-mcp-adapters`. Nodes written in code import the same functions directly. One implementation, two ways in.
+The tools are plain Python functions with fixed signatures. P3 turns the ones the LLM calls into LangChain tools (`@tool`, `bind_tools`, `ToolNode`); nodes written in code call the same functions directly.
 
 ### 6.1 Contracts
 
@@ -144,45 +139,34 @@ def check_parts(parts: list[str]) -> list[dict]:
     """-> [{item, in_stock, quantity, lead_time_days}]"""
 
 # agent/api.py  (P3) — the only thing the UI and the evaluation import
-async def start_run(message: str, thread_id: str) -> AsyncIterator[dict]:
+def start_run(message: str, thread_id: str) -> Iterator[dict]:
     """Streams events {node, update}; stops at interrupt or end."""
-async def resume_run(thread_id: str, decision: dict) -> AsyncIterator[dict]:
+def resume_run(thread_id: str, decision: dict) -> Iterator[dict]:
     """decision = {decision: approve|edit|reject|cancel, comment, edits, approver}"""
-async def get_result(thread_id: str) -> dict:
+def get_result(thread_id: str) -> dict:
     """-> {status, hypotheses, evidence, plan, work_order_id, escalation_reason, final_answer}"""
 ```
 
 Rule: if a contract must change, the owner announces it in the group chat **before** pushing.
 
-### 6.2 Who calls what, and through which path
+### 6.2 Who calls what
 
-| Function | MCP server | Called by |
-|---|---|---|
-| `search_manual` | `manual` | `diagnose_agent`, through MCP |
-| `lookup_fault_table`, `query_incidents`, `asset_stats` | `maintenance-data` | `diagnose_agent`, through MCP |
-| `check_parts` | `maintenance-data` | `executor`, by direct import (also exposed on MCP) |
-| `match_symptom`, `get_asset` | not exposed | `intake`, by direct import |
-| `render_page` | not exposed | Streamlit, by direct import |
-| writing a work order | **never exposed** | `create_work_order`, after approval only |
+| Function | Called by |
+|---|---|
+| `search_manual`, `lookup_fault_table`, `query_incidents`, `asset_stats` | `diagnose_agent`, as LLM tools |
+| `check_parts` | `executor`, in code |
+| `match_symptom`, `get_asset` | `intake`, in code |
+| `render_page` | Streamlit |
+| writing a work order | `create_work_order` only, after approval; **never an LLM tool** |
 
-Rules for the MCP tools:
+Rules for the functions used as LLM tools:
 
-1. **Same signature, JSON-safe output.** Return only `str`, `int`, `float`, `bool`, `None`, lists and dicts; dates as ISO strings `YYYY-MM-DD`; no NaN, numpy or pandas types.
+1. **JSON-safe output.** Return only `str`, `int`, `float`, `bool`, `None`, lists and dicts; dates as ISO strings `YYYY-MM-DD`; no NaN, numpy or pandas types.
 2. **The docstring is the tool description the LLM reads.** First line says when to use the tool; arguments are documented.
 3. **Errors are messages for the LLM.** Bad input raises `ValueError` with an actionable message ("Unknown asset_id 'GEN-9'. Valid ids: GEN-01 … GEN-06"); no result returns an empty list.
-4. **Servers never write to stdout** (stdio carries the protocol); logs go to stderr.
-5. **How to start the servers is defined once**, in `config.MCP_SERVERS` (stdio, same Python as the client). `uv run python scripts/check_mcp.py` lists and calls every tool.
-6. **Work orders are never an MCP tool**: the action is irreversible, so it stays inside the graph, behind `interrupt()` (TP4 §5.7).
+4. **Work orders are never an LLM tool**: the action is irreversible, so it stays inside the graph, behind `interrupt()`.
 
-### 6.3 What MCP changes for P3 and P4
-
-- **Async.** Tools loaded by `langchain-mcp-adapters` only support `ainvoke`. The graph runs with `astream`/`ainvoke`; code nodes can stay normal functions. Use `AsyncSqliteSaver` (`langgraph.checkpoint.sqlite.aio`). `api.py` exposes the async functions of 6.1; Streamlit and `eval/run_eval.py` call them inside `asyncio.run(...)`.
-- **Sessions.** `MultiServerMCPClient` opens a new session for every tool call by default; with stdio this restarts the server process each time (a few seconds). Open one session per server for the whole run (`client.session(...)` + `load_mcp_tools`), or start the servers with `--transport streamable-http` and point the client at their URLs.
-- **Tool results** reach the LLM as JSON text in the `ToolMessage`, as before. Code that needs Python objects imports the function instead.
-- **Tracing.** LangSmith shows each MCP tool call with its input and output; what happens inside the server is not in the trace. For retrieval metrics, call `search_manual` directly.
-- **Package.** Stay on `langchain-mcp-adapters` (what TP4 uses). The newer `langchain.mcp` module is still beta.
-
-### 6.4 Shared conventions
+### 6.3 Shared conventions
 
 - **Page numbers** are 1-based PDF page numbers of `data/raw/TM-9-6115-642-10.pdf` (what `render_page` takes). Printed labels such as `0009-7` are only used in text.
 - **A cause** is identified by `(symptom_id, step)` in `faults.csv`; `cause` is its short name, reused word for word in the incident log. Expected answers in the evaluation use this pair.
@@ -217,8 +201,7 @@ Bonus: run the same set with `qwen2.5:7b` and `qwen3.8:27b` and compare.
 | Embeddings | `nomic-embed-text` |
 | Retrieval | ChromaDB (persistent) + BM25, fused with Reciprocal Rank Fusion (like TP2's `EnsembleRetriever`) |
 | Structured data | SQLite + pandas |
-| Tool protocol | MCP: `FastMCP` servers (`mcp` SDK) + `langchain-mcp-adapters` client |
-| Orchestration | LangGraph (async) + `AsyncSqliteSaver` |
+| Orchestration | LangGraph + SQLite checkpointer |
 | Observability | LangSmith (key in `.env`, never committed) |
 | Evaluation | Custom metrics + RAGAS |
 | UI | Streamlit |
@@ -231,10 +214,10 @@ pyproject.toml, uv.lock     roles 1+2   all dependencies (see rule 6)
 AI_USAGE.md                 P4          consolidates; must stay at the root
 README.md                   P4          final edit
 src/industrial_maintenance_assistant/
-  config.py                 roles 1+2   paths, model names, thresholds, AS_OF_DATE, MCP_SERVERS
-  knowledge/                role 1      PDF reading, chunking, index, search_manual, render_page, MCP server "manual"
-  data_tools/               role 2      tools over CSV/SQLite, database build, MCP server "maintenance-data"
-  agent/                    P3          state, nodes, prompts, graph, api, MCP client, work orders
+  config.py                 roles 1+2   paths, model names, thresholds, AS_OF_DATE
+  knowledge/                role 1      PDF reading, chunking, index, search_manual, render_page
+  data_tools/               role 2      tools over CSV/SQLite, database build
+  agent/                    P3          state, nodes, prompts, graph, api, work orders
 scripts/                    roles 1+2   offline jobs: fault-table draft, index build, synthetic log, checks
 data/raw/                   roles 1+2   manual PDF
 data/processed/             roles 1+2   faults, assets, inventory, incidents (.csv/.db), chunks.jsonl
@@ -252,7 +235,7 @@ docs/                       all         diagrams, this document, ai_usage/<role>
 
 1. Each person only edits the folders they own. Shared files (`pyproject.toml`, `uv.lock`, `AI_USAGE.md`) are edited only by their owner or through a short PR.
 2. One branch per owner (`data-layer` for roles 1+2, `p3-agent`, `p4-eval-ui`), small PRs into `main`, merged at least once per session.
-3. **Stubs first:** each owner pushes their functions with the exact signatures returning hard-coded sample data. Everyone can then work against real imports, and through MCP, while the implementation progresses.
+3. **Stubs first:** each owner pushes their functions with the exact signatures returning hard-coded sample data. Everyone can then work against real imports while the implementation progresses.
 4. Each PR is reviewed by one other member. This also spreads knowledge for the soutenance.
 5. Each owner writes their AI-usage notes in `docs/ai_usage/<role>.md`; Person 4 merges them into `AI_USAGE.md` at the end of each session (it is graded at 20 % and checked against Git history).
 6. **Dependencies:** all the libraries of every layer are added on day 1 by roles 1+2 with `uv add`. If you need another one, ask, or open a PR that touches only `pyproject.toml` and `uv.lock`. Never edit `uv.lock` by hand; on a conflict, take the version from `main` and run `uv lock`. Install with `uv sync`, run with `uv run ...`.
@@ -264,7 +247,7 @@ Each role owns one layer end to end and touches the others only through the cont
 ### Role 1 — Knowledge base (manual + RAG)
 - Extraction with PyMuPDF; cleaning (headers, footers, hyphenation, a few OCR typos).
 - Chunking by work package; metadata (`wp, wp_title, page, chunk_type`); ChromaDB + BM25 hybrid index.
-- `search_manual`, `render_page`, MCP server `manual`.
+- `search_manual`, `render_page`.
 - **Acceptance test:** WPs found = 22, hybrid hit@3 ≥ 80 % on the gold questions (also measured for BM25 alone and vectors alone); fallback: hand-transcribe WP 0008, 0009, 0012–0018 to Markdown.
 - Owns `config.py`, `.env.example`, `pyproject.toml`/`uv.lock`, Ollama setup instructions.
 - Provides `data/eval/retrieval_gold.jsonl` to Person 4.
@@ -272,24 +255,24 @@ Each role owns one layer end to end and touches the others only through the cont
 ### Role 2 — Structured data + data tools
 - `faults.csv` (19 malfunctions, drafted by parser and checked against the PDF), `assets.csv`, `inventory.csv`.
 - `scripts/generate_incidents.py`: seeded generation, planted patterns, LLM rewrite of symptom text, checks with pandas; builds `incidents.db`.
-- `match_symptom`, `get_asset`, `lookup_fault_table`, `query_incidents`, `asset_stats`, `check_parts`, MCP server `maintenance-data`, with unit tests.
+- `match_symptom`, `get_asset`, `lookup_fault_table`, `query_incidents`, `asset_stats`, `check_parts`, with unit tests.
 - Provides `data/eval/history_facts.json` (planted patterns and exact answers) to Person 4.
 
 ### Person 3 — Agent graph + human approval
 - `AgentState`, all 10 nodes, prompts, routing functions, limits.
-- MCP client (`MultiServerMCPClient` with `config.MCP_SERVERS`), tool binding (`bind_tools`, `ToolNode`), structured outputs (Pydantic), async graph with `AsyncSqliteSaver`, `interrupt()` / `Command(resume=...)`.
+- Tool binding (`bind_tools`, `ToolNode`), structured outputs (Pydantic), SQLite checkpointer, `interrupt()` / `Command(resume=...)`.
 - `create_work_order` (WO template + priority rule), `handoff_to_expert`, `respond`.
-- `agent/api.py` (`start_run`, `resume_run`, `get_result`, async), LangSmith tracing, a small CLI for testing.
+- `agent/api.py` (`start_run`, `resume_run`, `get_result`), LangSmith tracing, a small CLI for testing.
 - Model smoke test: tool calling with `qwen3.8:27b` and `qwen2.5:7b`.
 
 ### Person 4 — Evaluation + Streamlit UI + delivery
 - `eval/scenarios.jsonl` (~20 cases, hand-written from the manual + `data/eval/`).
-- `eval/run_eval.py`: runs scenarios through `api.py` (with `asyncio.run`), computes all metrics, RAGAS with reference answers, model comparison table.
+- `eval/run_eval.py`: runs scenarios through `api.py`, computes all metrics, RAGAS with reference answers, model comparison table.
 - `app/` Streamlit: technician chat, live node progress, evidence cards with page images, machine stats chart, plan table, approval buttons, work order preview, metrics tab.
 - README (installation ≤ 5 commands), `AI_USAGE.md` consolidation, demo script and rehearsal.
 
 ### Integration points (the only ones)
-- P3 reaches the role 1 and 2 tools through MCP, and imports `match_symptom`, `get_asset` and `check_parts` directly (section 6.2).
+- P3 imports the role 1 and 2 functions (section 6).
 - P4 imports only `agent/api.py` (and `render_page` for images).
 - Everything else is independent.
 
@@ -297,7 +280,7 @@ Each role owns one layer end to end and touches the others only through the cont
 
 | Checkpoint | What must work | Roles 1+2 | P3 | P4 |
 |---|---|---|---|---|
-| **EDT2 · Thu 26 Nov** — first loop | Agent runs end to end with 2 tools, real data, traces on | Stubs + both MCP servers first (so P3 can connect), then `faults.csv`, `lookup_fault_table`, index + `search_manual` | `intake → diagnose (ReAct, MCP tools) → respond` + LangSmith | 10 scenarios drafted, Streamlit skeleton calling `start_run` |
+| **EDT2 · Thu 26 Nov** — first loop | Agent runs end to end with 2 tools, real data, traces on | Stubs first (so P3 can import the final signatures), then `faults.csv`, `lookup_fault_table`, index + `search_manual` | `intake → diagnose (ReAct) → respond` + LangSmith | 10 scenarios drafted, Streamlit skeleton calling `start_run` |
 | **EDT3 · Tue 1 Dec** — full features | RAG + data, full control flow + approval, failures handled | Synthetic log complete, `query_incidents`, `asset_stats`, `check_parts`, `render_page`, acceptance test, `data/eval/` files | Full graph incl. planner, executor, validate, approval, WO, handoff | Approval panel, evidence cards, ~20 scenarios |
 | **EDT4 · Tue 8 Dec** — evaluate & polish | 10+ cases scored, README, clean repo, demo rehearsed | Retrieval tuning, data checks, fixes | Prompt tuning, model comparison | Metrics report, README, AI_USAGE, rehearsal |
 | **Soutenance · Wed 9 Dec** | 15-min live demo + individual questions | Everyone can explain every part | | |
@@ -312,7 +295,6 @@ Each role owns one layer end to end and touches the others only through the cont
 ## 13. Open points to settle as a group
 
 - Group name, members, private repository URL (canvas field 1), who takes P3 and P4, and how the fourth member helps now that roles 1 and 2 are merged.
-- P3: confirm the async `api.py` and the MCP session strategy (one session per run, or streamable HTTP).
 - Language of the technician messages in the demo (recommended: English, like the manual).
 - Work order fields and the priority rule.
 - LangSmith account; similarity thresholds (set after the acceptance test).

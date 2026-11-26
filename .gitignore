@@ -12,3 +12,15 @@ CLAUDE.md
 
 # Virtual environments
 .venv
+
+# Secrets
+.env
+
+# Generated data
+data/index/
+data/runtime/
+data/processed/*_draft.csv
+
+# Tool caches
+.pytest_cache/
+.ruff_cache/

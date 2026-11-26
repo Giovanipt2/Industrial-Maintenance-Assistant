@@ -1,0 +1,55 @@
+"""Central configuration: paths, model names, retrieval settings and thresholds.
+
+Every module reads its settings from here. Values that change per machine come
+from the environment (``.env``, see ``.env.example``) with a default.
+"""
+
+import os
+from datetime import date
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+# config.py lives in src/industrial_maintenance_assistant/, two levels below the root.
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+
+# An explicit path makes the .env load work whatever the current directory is.
+load_dotenv(PROJECT_ROOT / ".env")
+
+DATA_DIR = PROJECT_ROOT / "data"
+MANUAL_PDF = DATA_DIR / "raw" / "TM-9-6115-642-10.pdf"
+
+PROCESSED_DIR = DATA_DIR / "processed"
+FAULTS_CSV = PROCESSED_DIR / "faults.csv"
+ASSETS_CSV = PROCESSED_DIR / "assets.csv"
+INVENTORY_CSV = PROCESSED_DIR / "inventory.csv"
+INCIDENTS_CSV = PROCESSED_DIR / "incidents.csv"
+INCIDENTS_DB = PROCESSED_DIR / "incidents.db"
+CHUNKS_JSONL = PROCESSED_DIR / "chunks.jsonl"
+
+INDEX_DIR = DATA_DIR / "index"
+EVAL_DATA_DIR = DATA_DIR / "eval"
+RUNTIME_DIR = DATA_DIR / "runtime"
+
+# Owned by Person 3 (agent); defined here so that nobody else edits this file later.
+CHECKPOINT_DB = RUNTIME_DIR / "checkpoints.db"
+WORK_ORDERS_DIR = PROJECT_ROOT / "work_orders"
+
+OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
+LLM_MODEL = os.getenv("LLM_MODEL", "qwen2.5:7b")
+EMBED_MODEL = os.getenv("EMBED_MODEL", "nomic-embed-text")
+
+# "Today" for the incident history, fixed so that counts and windows are reproducible.
+AS_OF_DATE = date.fromisoformat(os.getenv("AS_OF_DATE", "2026-11-30"))
+
+SEARCH_TOP_K = 5
+# Candidates taken from each retriever (BM25 and vector) before the RRF fusion.
+SEARCH_CANDIDATES = 20
+# Standard constant of Reciprocal Rank Fusion: score = sum(1 / (RRF_K + rank)).
+RRF_K = 60
+CHROMA_COLLECTION = "tm_9_6115_642_10"
+
+# Provisional: calibrated in Phase 4 on hand-written technician sentences.
+SYMPTOM_MATCH_THRESHOLD = 0.5
+# Two corrective incidents of the same symptom this close count as a repeat failure.
+REPEAT_FAILURE_DAYS = 90
