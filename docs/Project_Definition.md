@@ -245,7 +245,7 @@ work_orders/                P3          output (git-ignored except examples)
 tests/                      each owner  tests of their own layer
 eval/                       P4          scenarios, run_eval, results
 app/                        P4          Streamlit app
-docs/                       all         diagrams, this document, ai_usage/<role>.md
+docs/                       all         diagrams, this document, data_layer.md (setup), ai_usage/<role>.md
 ```
 
 **Git rules (to avoid merge conflicts):**

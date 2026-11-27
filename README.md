@@ -4,6 +4,8 @@ LLM agent that helps a maintenance technician diagnose a failure on a diesel gen
 
 Full project definition (components, interfaces, task split): [docs/Project_Definition.md](docs/Project_Definition.md)
 
+Data layer (data files, setup, rebuild commands, known limitations): [docs/data_layer.md](docs/data_layer.md)
+
 ## EDT1 Project Canvas
 
 | # | Field | Our answer |

@@ -1,0 +1,210 @@
+{
+  "as_of_date": "2026-11-30",
+  "facts": [
+    {
+      "id": "H01",
+      "question": "How many times has GEN-03 overheated in the last 180 days?",
+      "answer": 3,
+      "asset_id": "GEN-03",
+      "symptom_id": 11,
+      "computation": "corrective records of GEN-03, symptom 11, dated AS_OF-180 to AS_OF",
+      "verified": true
+    },
+    {
+      "id": "H02",
+      "question": "What was done each time GEN-03 overheated in the last 180 days?",
+      "answer": [
+        "Coolant topped up"
+      ],
+      "asset_id": "GEN-03",
+      "symptom_id": 11,
+      "computation": "distinct actions of the records of fact H01",
+      "verified": true
+    },
+    {
+      "id": "H03",
+      "question": "Is there an open (unresolved) work order on GEN-03?",
+      "answer": [
+        "WO-0115"
+      ],
+      "asset_id": "GEN-03",
+      "symptom_id": null,
+      "computation": "wo_id of GEN-03 records with resolved False",
+      "verified": true
+    },
+    {
+      "id": "H04",
+      "question": "How many low oil pressure incidents did GEN-02 have in 2026?",
+      "answer": 1,
+      "asset_id": "GEN-02",
+      "symptom_id": 10,
+      "computation": "corrective records of GEN-02, symptom 10, dated 2026-01-01 to AS_OF",
+      "verified": true
+    },
+    {
+      "id": "H05",
+      "question": "What is the MTBF of GEN-05 over the last 365 days, in days?",
+      "answer": 20.2,
+      "asset_id": "GEN-05",
+      "symptom_id": null,
+      "computation": "mean days between consecutive GEN-05 correctives dated AS_OF-365 to AS_OF",
+      "verified": true
+    },
+    {
+      "id": "H06",
+      "question": "Which machine had the most failures over the last 365 days, and how many?",
+      "answer": {
+        "asset_id": "GEN-05",
+        "failures": 18
+      },
+      "asset_id": null,
+      "symptom_id": null,
+      "computation": "corrective records dated AS_OF-365 to AS_OF, counted per machine",
+      "verified": true
+    },
+    {
+      "id": "H07",
+      "question": "What is the most frequent symptom of GEN-05 over the last 365 days?",
+      "answer": {
+        "symptom_id": 5,
+        "symptom": "Engine runs erratically or misfires.",
+        "count": 6
+      },
+      "asset_id": "GEN-05",
+      "symptom_id": 5,
+      "computation": "GEN-05 correctives dated AS_OF-365 to AS_OF, counted per symptom",
+      "verified": true
+    },
+    {
+      "id": "H08",
+      "question": "When was the last intervention on GEN-04 and what was it?",
+      "answer": {
+        "date": "2026-09-07",
+        "type": "preventive",
+        "action": "Quarterly PMCS performed (WP 0011)"
+      },
+      "asset_id": "GEN-04",
+      "symptom_id": null,
+      "computation": "most recent GEN-04 record of any type",
+      "verified": true
+    },
+    {
+      "id": "H09",
+      "question": "How many corrective incidents has GEN-06 had since it entered service?",
+      "answer": 1,
+      "asset_id": "GEN-06",
+      "symptom_id": null,
+      "computation": "all corrective records of GEN-06",
+      "verified": true
+    },
+    {
+      "id": "H10",
+      "question": "How many failures did GEN-03 have over the last 365 days?",
+      "answer": 9,
+      "asset_id": "GEN-03",
+      "symptom_id": null,
+      "computation": "corrective records of GEN-03 dated AS_OF-365 to AS_OF",
+      "verified": true
+    },
+    {
+      "id": "H11",
+      "question": "What was the mean downtime (MTTR) of GEN-03 over the last 180 days, in hours?",
+      "answer": 6.4,
+      "asset_id": "GEN-03",
+      "symptom_id": null,
+      "computation": "mean downtime_h of GEN-03 correctives dated AS_OF-180 to AS_OF",
+      "verified": true
+    },
+    {
+      "id": "H12",
+      "question": "Which machines have open (unresolved) incidents?",
+      "answer": [
+        "GEN-03"
+      ],
+      "asset_id": null,
+      "symptom_id": null,
+      "computation": "distinct asset_id of records with resolved False",
+      "verified": true
+    },
+    {
+      "id": "H13",
+      "question": "When was the last quarterly PMCS of GEN-01?",
+      "answer": "2026-09-19",
+      "asset_id": "GEN-01",
+      "symptom_id": null,
+      "computation": "most recent preventive record of GEN-01",
+      "verified": true
+    }
+  ],
+  "planted_patterns": [
+    {
+      "asset_id": "GEN-03",
+      "pattern": "Overheating three times in 180 days, each closed by a coolant top-up; a battery-charge incident in between found a worn fan belt, replacement requested and never done (still open).",
+      "incident_ids": [
+        "INC-0097",
+        "INC-0108",
+        "INC-0115",
+        "INC-0126"
+      ],
+      "expected_agent_behaviour": "Rank 'Loose fan belt' (symptom 11, step 5, WP 0009 p. 77) first, citing the open work order and the repeated top-ups instead of topping up the coolant again. Antifreeze (MIL-A-46153) is out of stock: a coolant step is 'awaiting part'; the fan belt is in stock."
+    },
+    {
+      "asset_id": "GEN-01",
+      "pattern": "Low oil pressure (symptom 10, low oil level) followed 14 ± 2 days later by a sudden stop (symptom 4), twice.",
+      "incident_ids": [
+        "INC-0057",
+        "INC-0060",
+        "INC-0107",
+        "INC-0109"
+      ],
+      "expected_agent_behaviour": "When GEN-01 stops suddenly, mention the low oil pressure incident about two weeks before and check the oil level (10.1) besides the steps of symptom 4."
+    },
+    {
+      "asset_id": "GEN-05",
+      "pattern": "A failure every 21 ± 5 days: MTBF about 20 days, under half the fleet median.",
+      "incident_ids": [
+        "INC-0066",
+        "INC-0069",
+        "INC-0071",
+        "INC-0076",
+        "INC-0079",
+        "INC-0083",
+        "INC-0088",
+        "INC-0091",
+        "INC-0093",
+        "INC-0096",
+        "INC-0102",
+        "INC-0106",
+        "INC-0110",
+        "INC-0112",
+        "INC-0120",
+        "INC-0124",
+        "INC-0128",
+        "INC-0129"
+      ],
+      "expected_agent_behaviour": "Flag GEN-05 as unreliable (low MTBF, repeat failures) and give its work order a higher priority."
+    },
+    {
+      "asset_id": "GEN-06",
+      "pattern": "New machine (in service 2026-09-01) with a single corrective incident.",
+      "incident_ids": [
+        "INC-0118"
+      ],
+      "expected_agent_behaviour": "Diagnose from the manual only and say that the history is too short for statistics (MTBF null)."
+    },
+    {
+      "asset_id": "fleet",
+      "pattern": "Battery and starting trouble (symptoms 1, 2, 12) is more frequent in winter (December to February).",
+      "incident_ids": [
+        "INC-0008",
+        "INC-0014",
+        "INC-0072",
+        "INC-0074",
+        "INC-0077",
+        "INC-0078",
+        "INC-0079"
+      ],
+      "expected_agent_behaviour": "No specific behaviour; context for cold-weather starting questions."
+    }
+  ]
+}
