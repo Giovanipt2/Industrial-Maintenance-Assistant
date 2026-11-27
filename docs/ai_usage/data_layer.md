@@ -63,3 +63,10 @@ Person 4 consolidates these entries into `AI_USAGE.md`.
 - Found that the open fan-belt incident of GEN-03 (symptom 12) is invisible when the agent filters `query_incidents` by the overheating symptom and reads `asset_stats`; decided by the user: add `open_incidents` to `asset_stats` (contract addition, Project_Definition §6.1 and README updated).
 - Results: GEN-03 over 180 days: 3 overheating events, repeat_failure true, one open incident (the fan belt); GEN-05 MTBF 20.2 days vs GEN-02 32.2 (365 days); GEN-06 MTBF None; 103 tests pass.
 - Checked or changed by the user: TODO (user)
+
+## 2026-11-26 — Phase 8: Evaluation data and delivery
+- Tool: Claude Code (Claude Opus 5.5)
+- Asked for: exact answers about the history for the evaluation, final checks with the verified gold set, a one-page data-layer guide and the delivery pull request.
+- AI produced: `scripts/export_history_facts.py` and `data/eval/history_facts.json` (13 facts computed with pandas directly from `incidents.csv`, `verified: false`, plus 5 planted patterns with their incident ids and the behaviour expected from the agent; a regenerated fact keeps its `verified` flag if its answer did not change), `docs/data_layer.md` (data files, setup and rebuild commands, how Person 3 uses the functions as tools, known limitations), links to it in README and Project_Definition.
+- Checks: the 13 facts agree with `query_incidents` / `asset_stats` (two independent computations); retrieval with the verified gold set: hybrid hit@3 83 % (BM25 58 %, vector 75 %), MRR 0.696; symptom matching top-1 36/43, top-3 43/43; the generator and `--db-only` reproduce the committed CSV and database byte for byte; 103 tests pass; ruff clean.
+- Checked or changed by the user: TODO (user)
