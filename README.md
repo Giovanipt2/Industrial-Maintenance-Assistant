@@ -10,7 +10,7 @@ Data layer (data files, setup, rebuild commands, known limitations): [docs/data_
 
 | # | Field | Our answer |
 |---|---|---|
-| 1 | Group name, members and private repository URL | **Group name:** _TODO_ <br>**Members:** _TODO (full names)_ <br>**Repo:** _TODO (private URL, teachers added)_ |
+| 1 | Group name, members and private repository URL | **Group number:** 3 <br>**Members:** Giovani Mambrim Leme; Yanis Blot--El Mazouzi; Dhruv Gupta and Abdelbasset El Hamrit
 | 2 | Topic | **Catalogue topic 3 — Industrial maintenance assistant** |
 | 3 | Target user | A maintenance technician on a site that operates a fleet of 6 diesel generator sets (MEP-803A, 10 kW), and the maintenance supervisor who approves work orders. |
 | 4 | Problem and current pain | When a generator fails, the technician must search a long technical manual (22 work packages) and the incident history of that machine to find the probable cause and the repair procedure. This is slow (scenario assumption: 30–60 min per breakdown, several breakdowns per week across the fleet), depends on senior technicians' memory of past failures, and produces inconsistent, poorly documented work orders. |
