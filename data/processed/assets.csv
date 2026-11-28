@@ -1,7 +1,7 @@
-asset_id,model,location,in_service_date,operating_hours
-GEN-01,MEP-803A,Site A - workshop,2016-05-10,8420
-GEN-02,MEP-803A,Site A - pump station,2017-03-22,7650
-GEN-03,MEP-803A,Site B - water treatment unit,2015-09-14,9380
-GEN-04,MEP-803A,Site B - storage depot,2014-06-02,3150
-GEN-05,MEP-803A,Site C - field camp,2011-04-18,18740
-GEN-06,MEP-803A,Site C - communications shelter,2026-09-01,160
+asset_id,model,location,operating_hours,in_service_date
+GEN-01,MEP-803A,Building A - Generator Room 1,4500,2022-03-15
+GEN-02,MEP-803A,Building A - Generator Room 2,1200,2023-01-10
+GEN-03,MEP-803A,Building B - Generator Room 1,8900,2021-06-20
+GEN-04,MEP-803A,Building C - Generator Room 1,800,2023-11-05
+GEN-05,MEP-803A,Building D - Generator Room 1,12000,2019-09-03
+GEN-06,MEP-803A,Building E - Generator Room 1,300,2024-02-15

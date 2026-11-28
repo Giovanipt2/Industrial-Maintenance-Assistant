@@ -13,17 +13,9 @@ CLAUDE.md
 # Virtual environments
 .venv
 
-# Secrets
+# Agent checkpoints
+data/checkpoints.sqlite*
+work_orders/*.md
+
+# Environment
 .env
-
-# Generated data
-data/index/
-data/runtime/
-data/processed/*_draft.csv
-
-# Tool caches
-.pytest_cache/
-.ruff_cache/
-
-# Personal editor settings
-.vscode/

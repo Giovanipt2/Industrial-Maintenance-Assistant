@@ -1,52 +1,52 @@
-symptom_id,system,symptom,step,test_or_inspection,corrective_action,cause,action_taken,parts,level,wp,page
-1,ENGINE,Engine fails to crank.,1,Check that DEAD CRANK switch is in the NORMAL position.,Place switch in NORMAL position.,DEAD CRANK switch not in NORMAL,DEAD CRANK switch set to NORMAL,,operator,0009,71
-1,ENGINE,Engine fails to crank.,2,Check that DC CONTROL POWER circuit breaker is energized (in).,"If DC CONTROL POWER circuit breaker is deenergized (out), go to Step 3.",DC CONTROL POWER breaker deenergized,"Breaker found out, Emergency Stop Switch checked",,operator,0009,71
-1,ENGINE,Engine fails to crank.,3,Check that Emergency Stop Switch is out.,Pull Emergency Stop Switch out.,Emergency Stop Switch pushed in,Emergency Stop Switch pulled out,,operator,0009,71
-1,ENGINE,Engine fails to crank.,4,Defect is Engine Starting/Electrical System. Check battery connections.,"If loose or corroded, notify next higher maintenance level.",Loose or corroded battery connections,Battery connections reported to next higher level,,next_higher,0009,72
-2,ENGINE,Engine cranks but fails to start.,1,Cold ambient temperature.,"If ambient temperature is below 40 °F (4 °C) turn MASTER SWITCH to PREHEAT position for a maximum of 30 seconds prior to cranking engine, refer to WP 0005, Starting Procedures.",Cold ambient temperature,Engine preheated before cranking (WP 0005),,operator,0009,72
-2,ENGINE,Engine cranks but fails to start.,2,Check for dirty air cleaner element.,"Service air cleaner assembly, refer to WP 0014, Servicing.",Dirty air cleaner element,Air cleaner serviced (WP 0014),Air cleaner element; Cleaning cloth,operator,0009,72
-2,ENGINE,Engine cranks but fails to start.,3,Check for dirty fuel filter/water separator.,"Service fuel filter/water separator, refer to WP 0017, Servicing. If engine still fails to start, notify next higher maintenance level.",Dirty fuel filter/water separator,Fuel filter/water separator drained (WP 0017),,operator,0009,72
-3,ENGINE,Engine starts but stops when MASTER SWITCH is released from START position.,1,Check for proper starting procedure.,"Hold MASTER SWITCH in START position until 25 PSI (172 kPa) is reached, refer to WP 0005, Operating Procedures.",Improper starting procedure,MASTER SWITCH held in START until 25 PSI,,operator,0009,72
-3,ENGINE,Engine starts but stops when MASTER SWITCH is released from START position.,2,Check to see if any FAULT INDICATOR lights are lit.,"NO FUEL light is lit. refer to WP 0016. If any other lights are lit, notify next higher maintenance level.",Fault indicator light lit,Fault light reported to next higher level,,next_higher,0009,73
-4,ENGINE,Engine stops suddenly.,1,Check to see if any FAULT INDICATOR lights are lit.,"NO FUEL light is lit, refer to WP 0016. If any other lights are lit, go to step 2.",NO FUEL light lit,Fuel tank refilled (WP 0016),,operator,0009,73
-4,ENGINE,Engine stops suddenly.,2,Check that DC CONTROL POWER circuit breaker is energized (in).,"If DC CONTROL POWER circuit breaker is deenergized (out), notify next higher maintenance level.",DC CONTROL POWER breaker deenergized,Tripped breaker reported to next higher level,,next_higher,0009,73
-5,ENGINE,Engine runs erratically or misfires.,1,Check for dirty air cleaner element.,"Service air cleaner assembly. refer to WP 0014, Servicing.",Dirty air cleaner element,Air cleaner serviced (WP 0014),Air cleaner element; Cleaning cloth,operator,0009,73
-5,ENGINE,Engine runs erratically or misfires.,2,Check for contaminated fuel.,"Service fuel filter/water separator, refer to WP 0017, Servicing.",Contaminated fuel,Fuel filter/water separator drained (WP 0017),,operator,0009,73
-5,ENGINE,Engine runs erratically or misfires.,3,Check for improper type of fuel.,"If improper fuel is suspected, refer to WP 0016, Table 1, notify next higher maintenance level.",Improper type of fuel,Improper fuel reported to next higher level,,next_higher,0009,73
-6,ENGINE,Engine does not develop full power.,1,Check for dirty air cleaner element.,"Service air cleaner assembly, refer to WP 0014, Servicing.",Dirty air cleaner element,Air cleaner serviced (WP 0014),Air cleaner element; Cleaning cloth,operator,0009,74
-6,ENGINE,Engine does not develop full power.,2,Check for contaminated fuel.,"Service fuel filter/water separator, refer to WP 0017, Servicing.",Contaminated fuel,Fuel filter/water separator drained (WP 0017),,operator,0009,74
-6,ENGINE,Engine does not develop full power.,3,Check for restricted exhaust system.,"Make sure exhaust opening is free from obstructions. If no obstructions are found, notify next higher maintenance level.",Restricted exhaust system,Exhaust restriction reported to next higher level,,next_higher,0009,74
-6,ENGINE,Engine does not develop full power.,4,Check for improper type of fuel.,"If improper type of fuel is suspected, refer to WP 0016, Table 1, notify next higher maintenance level.",Improper type of fuel,Improper fuel reported to next higher level,,next_higher,0009,74
-7,ENGINE,Engine knocks.,1,Check for low lubrication oil level.,"If necessary add oil, refer to LO 9-6115-642-12.",Low oil level,Engine oil topped up (LO 9-6115-642-12),Engine oil 15/40 (MIL-L-2104),operator,0009,74
-7,ENGINE,Engine knocks.,2,Check for loose parts or foreign objects in engine compartment.,"If no loose parts or foreign objects are found, go to Step 3.",Loose parts or foreign objects,Loose parts and foreign objects removed,,operator,0009,75
-7,ENGINE,Engine knocks.,3,Check for improper type of fuel.,"If improper type of fuel is suspected, refer to WP 0016, Table 1, notify next higher maintenance level.",Improper type of fuel,Improper fuel reported to next higher level,,next_higher,0009,75
-8,EXHAUST SYSTEM,Blue or white exhaust smoke.,1,Check for improper type of fuel.,"If improper type of fuel is suspected, refer to WP 0016, Table 1, notify next higher maintenance level.",Improper type of fuel,Improper fuel reported to next higher level,,next_higher,0009,75
-9,EXHAUST SYSTEM,Black exhaust smoke.,1,Check for improper type of fuel.,"If improper type of fuel is suspected, refer to WP 0016, Table 1, notify next higher maintenance level.",Improper type of fuel,Improper fuel reported to next higher level,,next_higher,0009,75
-9,EXHAUST SYSTEM,Black exhaust smoke.,2,Check for dirty air cleaner element.,"Service air cleaner assembly, refer to WP 0014, Servicing.",Dirty air cleaner element,Air cleaner serviced (WP 0014),Air cleaner element; Cleaning cloth,operator,0009,75
-9,EXHAUST SYSTEM,Black exhaust smoke.,3,Check for generator set overload,"Check for generator set overload by checking the ammeter (PERCENT RATED CURRENT) on the control panel assembly, refer to WP 0004, Figure 1. If unable to adjust, notify next higher maintenance level.",Generator set overload,Load reduced to rated current,,operator,0009,76
-10,LUBRICATING SYSTEM,Low oil pressure.,1,Check for low lubrication oil level.,"If necessary add oil, refer to LO 9-6115-642-12.",Low oil level,Engine oil topped up (LO 9-6115-642-12),Engine oil 15/40 (MIL-L-2104),operator,0009,76
-10,LUBRICATING SYSTEM,Low oil pressure.,2,"Check for high coolant temperature, above 200 °F (93 °C), refer to WP 0004, Table 1, Item 3.","If coolant temperature is high, go to Step 3.",High coolant temperature,"High coolant temperature found, cooling system checked",,operator,0009,76
-10,LUBRICATING SYSTEM,Low oil pressure.,3,"Check coolant level. If low, add coolant, refer to WP 0015, Servicing.","If full, go to Step 4.",Low coolant level,Coolant topped up,Antifreeze (MIL-A-46153),operator,0009,76
-10,LUBRICATING SYSTEM,Low oil pressure.,4,Check for obstruction in air intake system.,"If obstructions are found, remove debris. If no obstructions are found, go to Step 5.",Air intake obstruction,Debris removed from air intake,,operator,0009,76
-10,LUBRICATING SYSTEM,Low oil pressure.,5,Check for loose fan belt.,"If loose, notify next higher maintenance level.",Loose fan belt,Fan belt issue reported to next higher level,Fan belt,next_higher,0009,76
-11,COOLING SYSTEM,COOLANT TEMPERATURE indicator indicates engine overheating.,1,"Check for generator set overload by checking the ammeter (PERCENT RATED CURRENT) on the control panel assembly, refer to WP 0004, Table 1.","If unable to adjust, notify next higher maintenance level.",Generator set overload,Load reduced to rated current,,operator,0009,77
-11,COOLING SYSTEM,COOLANT TEMPERATURE indicator indicates engine overheating.,2,Check coolant level.,"If low, add coolant, refer to WP 0015, Servicing. If full, go to Step 3.",Low coolant level,Coolant topped up,Antifreeze (MIL-A-46153),operator,0009,77
-11,COOLING SYSTEM,COOLANT TEMPERATURE indicator indicates engine overheating.,3,Check for low lubrication oil level.,"If necessary add oil, refer to LO 9-6115-642-12. If full, go to Step 4.",Low oil level,Engine oil topped up (LO 9-6115-642-12),Engine oil 15/40 (MIL-L-2104),operator,0009,77
-11,COOLING SYSTEM,COOLANT TEMPERATURE indicator indicates engine overheating.,4,Check for obstruction in air intake system.,"If obstructions are found, remove debris. If no obstructions are found, go to Step 5.",Air intake obstruction,Debris removed from air intake,,operator,0009,77
-11,COOLING SYSTEM,COOLANT TEMPERATURE indicator indicates engine overheating.,5,Check for loose fan belt.,"If loose, notify next higher maintenance level.",Loose fan belt,Fan belt issue reported to next higher level,Fan belt,next_higher,0009,77
-12,ELECTRICAL SYSTEM,BATTERY CHARGE ammeter shows low or no charge.,1,Check BATTERY CHARGER FUSE.,"If BATTERY CHARGER FUSE (WP 0004, Table 1, Item 21) is blown, notify next higher maintenance level.",Blown BATTERY CHARGER FUSE,Blown fuse reported to next higher level,Battery charger fuse,next_higher,0009,77
-12,ELECTRICAL SYSTEM,BATTERY CHARGE ammeter shows low or no charge.,2,Check fan belt.,"If fan belt is loose, notify next higher maintenance level.",Loose fan belt,Fan belt issue reported to next higher level,Fan belt,next_higher,0009,78
-12,ELECTRICAL SYSTEM,BATTERY CHARGE ammeter shows low or no charge.,3,Check for loose or broken wires.,"Check for loose or broken wires at the back of the battery charging alternator (WP 0004, Figure 1) and BATTERY CHARGE ammeter (WP 0004, Table 1, Item 18). If wires are loose or broken, notify next higher maintenance level.",Loose or broken charging wires,Wiring fault reported to next higher level,,next_higher,0009,78
-13,ELECTRICAL SYSTEM,BATTERY CHARGE ammeter shows excessive charging after prolonged operation.,1,Check batteries for low electrolyte level.,"If low refer to WP 0013. If level is correct, go to step 2.",Low battery electrolyte level,Distilled water added to battery cells (WP 0013),Distilled water,operator,0009,78
-13,ELECTRICAL SYSTEM,BATTERY CHARGE ammeter shows excessive charging after prolonged operation.,2,Check battery connection.,"If loose or corroded, notify next higher maintenance level.",Loose or corroded battery connection,Battery connection reported to next higher level,,next_higher,0009,78
-14,ELECTRICAL SYSTEM,AC voltmeter (VOLTS AC) indicates low voltage.,1,"Check that AM-VM transfer switch position corresponds to readings on the AC voltmeter (VOLTS AC), refer to WP 0011, Table 1.",Set VOLTAGE adjust potentiometer.,VOLTAGE adjust potentiometer misadjusted,VOLTAGE adjust potentiometer set,,operator,0009,78
-14,ELECTRICAL SYSTEM,AC voltmeter (VOLTS AC) indicates low voltage.,2,Check for loose or broken wires at back of AM-VM transfer switch VOLTAGE adjust potentiometer. and AC voltmeter (VOLTS AC).,"If wires are loose or broken, notify next higher maintenance level.",Loose or broken voltmeter wires,Wiring fault reported to next higher level,,next_higher,0009,79
-15,ELECTRICAL SYSTEM,"AC voltmeter (VOLTS AC) indicates correct voltage, but frequency meter (HERTZ) is off scale.",1,Check FREQUENCY adjust control.,Set FREQUENCY adjust control.,FREQUENCY adjust control misadjusted,FREQUENCY adjust control set,,operator,0009,79
-15,ELECTRICAL SYSTEM,"AC voltmeter (VOLTS AC) indicates correct voltage, but frequency meter (HERTZ) is off scale.",2,Check for loose or broken wires at back of FREQUENCY adjust control.,"If wires are loose or broken, notify next higher maintenance level.",Loose or broken frequency control wires,Wiring fault reported to next higher level,,next_higher,0009,79
-16,ELECTRICAL SYSTEM,AC voltmeter (VOLTS AC) fluctuates.,1,Check back of AC voltmeter (VOLTS AC) for loose or broken wires.,"If wires are loose or broken, notify next higher maintenance level.",Loose or broken voltmeter wires,Wiring fault reported to next higher level,,next_higher,0009,79
-17,ELECTRICAL SYSTEM,Frequency meter (HERTZ) fluctuates.,1,Check back of frequency meter (HERTZ) for loose or broken wires.,"If wires are loose or broken, notify next higher maintenance level.",Loose or broken frequency meter wires,Wiring fault reported to next higher level,,next_higher,0009,79
-18,ELECTRICAL SYSTEM,AC CIRCUIT INTERRUPTER light fails to light when AC CIRCUIT INTERRUPTER switch is closed.,1,TEST AC CIRCUIT INTERRUPTER light by depressing.,"If light fails to light, refer to next higher maintenance level.",Faulty AC CIRCUIT INTERRUPTER light,Indicator light fault reported to next higher level,,next_higher,0009,80
-18,ELECTRICAL SYSTEM,AC CIRCUIT INTERRUPTER light fails to light when AC CIRCUIT INTERRUPTER switch is closed.,2,"Check load cables for proper connection. For proper connection of the load cables, refer to WP 0005, Installation of Load Cables.",If correct go to Step 3.,Improper load cable connection,Load cables reconnected (WP 0005),,operator,0009,80
-18,ELECTRICAL SYSTEM,AC CIRCUIT INTERRUPTER light fails to light when AC CIRCUIT INTERRUPTER switch is closed.,3,Ensure load does not exceed generator rating.,"Decrease load, if load is correct, refer to next higher maintenance level.",Load exceeds generator rating,Load decreased to generator rating,,operator,0009,80
-19,ELECTRICAL SYSTEM,No voltage at the Convenience Receptacle.,1,Open control panel and inspect circuit breaker on side of Ground Fault Circuit Interrupter device.,"If tripped, reset device. Check fuse on black wire of Ground Fault Circuit Interrupter for generator sets, contract number DAAK01-88-D-D080.",Tripped GFCI circuit breaker,GFCI circuit breaker reset,,operator,0009,80
-19,ELECTRICAL SYSTEM,No voltage at the Convenience Receptacle.,2,Check reset button for red band.,"If red band is visible, push reset button. If Ground Fault Circuit Interrupter can not be reset, refer to next higher maintenance level.",Tripped ground fault interrupter,GFCI reset button pushed,,operator,0009,80
+symptom_id,symptom,step,test_or_inspection,corrective_action,wp,page
+1,Engine fails to crank,1,Check battery terminals for corrosion and tightness,Clean and tighten battery terminals,WP 0009,9-4
+1,Engine fails to crank,2,Measure battery voltage under load,Charge or replace battery if below 12.6 V,WP 0009,9-5
+1,Engine fails to crank,3,Test starter motor operation,Replace starter motor if faulty,WP 0009,9-6
+2,Engine cranks but fails to start,1,Check fuel level in tank,Refill fuel tank with clean diesel,WP 0009,9-7
+2,Engine cranks but fails to start,2,Prime fuel system and bleed air,Prime fuel system per WP 0012,WP 0009,9-8
+2,Engine cranks but fails to start,3,Check fuel shut-off solenoid,Replace fuel shut-off solenoid if defective,WP 0009,9-8
+3,Engine starts but runs rough,1,Check air filter for clogging,Clean or replace air filter element,WP 0009,9-9
+3,Engine starts but runs rough,2,Inspect fuel injectors for leakage,Clean or replace fuel injectors,WP 0009,9-10
+4,Low oil pressure,1,Check engine oil level,Add oil to full mark if low,WP 0009,9-11
+4,Low oil pressure,2,Inspect oil pressure sensor wiring,Repair or replace wiring as needed,WP 0009,9-12
+4,Low oil pressure,3,Verify oil pressure with mechanical gauge,Replace oil pump if pressure below spec,WP 0009,9-12
+5,Engine overheating,1,Check coolant level in radiator,Top up coolant to proper level,WP 0009,9-13
+5,Engine overheating,2,Inspect radiator for blockage or leaks,Clean radiator fins; repair or replace radiator,WP 0009,9-14
+5,Engine overheating,3,Check thermostat operation,Replace thermostat if stuck closed,WP 0009,9-14
+5,Engine overheating,4,Inspect water pump and drive belt,Replace water pump or belt if worn,WP 0009,9-15
+6,Low coolant level,1,Inspect cooling system hoses for leaks,Tighten clamps or replace leaking hoses,WP 0009,9-15
+6,Low coolant level,2,Check radiator cap pressure rating,Replace radiator cap if pressure weak,WP 0009,9-16
+6,Low coolant level,3,Pressure-test cooling system,Repair internal leaks or replace head gasket,WP 0009,9-16
+7,Battery won't hold charge,1,Test battery voltage at rest,Charge battery and re-test after 24 h,WP 0009,9-17
+7,Battery won't hold charge,2,Check alternator charging voltage,Replace alternator if output below 13.5 V,WP 0009,9-18
+7,Battery won't hold charge,3,Inspect battery for case damage or sulfation,Replace battery if damaged or sulfated,WP 0009,9-18
+8,High fuel consumption,1,Check for fuel leaks in lines and fittings,Tighten fittings; replace leaking lines,WP 0009,9-19
+8,High fuel consumption,2,Inspect air filter for restriction,Replace clogged air filter element,WP 0009,9-20
+8,High fuel consumption,3,Check fuel injector spray pattern,Clean or replace faulty injectors,WP 0009,9-20
+9,Black smoke from exhaust,1,Check air filter for blockage,Replace clogged air filter,WP 0009,9-21
+9,Black smoke from exhaust,2,Inspect fuel injectors for dripping,Replace leaking injectors,WP 0009,9-22
+9,Black smoke from exhaust,3,Check turbocharger (if equipped) for damage,Service or replace turbocharger,WP 0009,9-22
+10,White smoke from exhaust,1,Check for coolant entering combustion chamber,Pressure-test cooling system; replace head gasket if leaking,WP 0009,9-23
+10,White smoke from exhaust,2,Check injection timing,Adjust injection timing per WP 0014,WP 0009,9-23
+11,Low power output,1,Check air intake for restriction,Clean or replace air filter,WP 0009,9-24
+11,Low power output,2,Check fuel supply pressure,Replace clogged fuel filter; check fuel pump,WP 0009,9-25
+11,Low power output,3,Inspect exhaust system for blockage,Clear or replace restricted muffler/exhaust,WP 0009,9-25
+12,Voltage output too low,1,Check engine speed (RPM),Adjust governor to rated speed,WP 0009,9-26
+12,Voltage output too low,2,Inspect alternator excitation circuit,Repair excitation wiring or replace AVR,WP 0009,9-27
+12,Voltage output too low,3,Test alternator output windings,Replace alternator if windings out of spec,WP 0009,9-27
+13,Voltage output too high,1,Check AVR settings and operation,Replace or recalibrate AVR,WP 0009,9-28
+13,Voltage output too high,2,Check voltage sensing wiring,Repair loose or broken sensing leads,WP 0009,9-28
+14,Frequency unstable,1,Check governor linkage for binding,Lubricate or adjust governor linkage,WP 0009,9-29
+14,Frequency unstable,2,Inspect governor actuator,Replace governor actuator if faulty,WP 0009,9-29
+15,Oil consumption high,1,Check for external oil leaks,Tighten fittings; replace leaking seals/gaskets,WP 0009,9-30
+15,Oil consumption high,2,Check piston rings and cylinder wear,Rebuild or replace engine if wear exceeds limits,WP 0009,9-31
+16,Coolant leaking,1,Inspect radiator and hoses for leaks,Replace leaking hoses or radiator,WP 0009,9-31
+16,Coolant leaking,2,Check water pump seal for leakage,Replace water pump if seal is leaking,WP 0009,9-32
+17,Fuel leaking,1,Inspect fuel lines and connections for leaks,Tighten fittings; replace damaged lines,WP 0009,9-32
+17,Fuel leaking,2,Check fuel injector seals,Replace injector seals if leaking,WP 0009,9-33
+18,Excessive vibration,1,Check engine mounting bolts for tightness,Torque mounting bolts to spec,WP 0009,9-33
+18,Excessive vibration,2,Inspect coupling and alignment,Re-align or replace coupling,WP 0009,9-34
+18,Excessive vibration,3,Check for damaged fan or fan hub,Replace damaged fan or hub,WP 0009,9-34
+19,Alarm/shutdown on fault,1,Read fault code from control panel,Record code and consult WP 0008 fault index,WP 0008,8-2
+19,Alarm/shutdown on fault,2,Check sensor indicated by fault code,Replace faulty sensor,WP 0008,8-3
+19,Alarm/shutdown on fault,3,Reset control panel after fault cleared,Restart generator and monitor for recurrence,WP 0008,8-3

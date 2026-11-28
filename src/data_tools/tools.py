@@ -1,549 +1,361 @@
-"""Contract functions of the structured data layer (docs/Project_Definition.md §6.1).
+"""Structured data tools for the Industrial Maintenance Assistant (Person 2).
 
-lookup_fault_table, query_incidents and asset_stats are LLM tools of diagnose_agent;
-check_parts is called by the executor node; match_symptom and get_asset by intake.
+All functions read from local CSV / SQLite sources under ``data/processed/``
+and return plain Python data structures.  No external dependencies beyond the
+standard library are used so Person 3 can import these modules without
+installing anything extra.
 """
 
+from __future__ import annotations
+
+import csv
 import difflib
-import re
 import sqlite3
-from contextlib import closing
-from datetime import date, timedelta
-from functools import lru_cache
-from typing import TypedDict
+import statistics
+from datetime import datetime, timedelta
+from pathlib import Path
+from typing import Any
 
-import numpy as np
-import pandas as pd
-from langchain_ollama import OllamaEmbeddings
+# ---------------------------------------------------------------------------
+# Path resolution
+# ---------------------------------------------------------------------------
+# this file: <root>/src/data_tools/tools.py
+_PROJECT_ROOT = Path(__file__).resolve().parents[2]
+DATA_DIR = _PROJECT_ROOT / "data" / "processed"
 
-from industrial_maintenance_assistant import config
-from industrial_maintenance_assistant.data_tools.database import INCIDENT_COLUMNS
-from industrial_maintenance_assistant.data_tools.store import (
-    connect_incidents,
-    load_assets,
-    load_faults,
-    load_inventory,
-)
-
-ASSET_KEYS = ["asset_id", "model", "location", "in_service_date", "operating_hours"]
-FAULT_STEP_KEYS = [
-    "symptom_id",
-    "symptom",
-    "step",
-    "test_or_inspection",
-    "corrective_action",
-    "cause",
-    "parts",
-    "wp",
-    "page",
-]
-PART_SEPARATOR = "; "
-SIMILARITY_DECIMALS = 4
-MAX_INCIDENTS = 100
-MAX_WINDOW_DAYS = 1095
-_ISO_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
-# Optional filters are NULL-safe placeholders: the SQL text never contains user input.
-_INCIDENTS_QUERY = f"""
-    SELECT {", ".join(INCIDENT_COLUMNS)} FROM incidents
-    WHERE asset_id = ?
-      AND (? IS NULL OR symptom_id = ?)
-      AND (? IS NULL OR date >= ?)
-    ORDER BY date DESC, incident_id DESC
-    LIMIT ?
-"""
-# difflib ratio needed to accept a misspelt part name ("air cleaner elemnt").
-PART_MATCH_CUTOFF = 0.6
-
-_NUMBER_WORDS = {
-    word: n
-    for n, word in enumerate(
-        ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"], 1
-    )
-}
-_ORDINAL_WORDS = {
-    word: n
-    for n, word in enumerate(
-        ["first", "second", "third", "fourth", "fifth", "sixth"]
-        + ["seventh", "eighth", "ninth", "tenth"],
-        1,
-    )
-}
-_GEN = r"gen(?:erator|[\s_-]*set)?"
-# "gen3", "GEN-03", "generator 3", "genset #3", "gen three"
-_ASSET_BY_NUMBER = re.compile(rf"{_GEN}[\s_#-]*(\d+|{'|'.join(_NUMBER_WORDS)})")
-# "third generator", "the 3rd gen"
-_ASSET_BY_ORDINAL = re.compile(
-    rf"(?:the\s+)?(\d+(?:st|nd|rd|th)|{'|'.join(_ORDINAL_WORDS)})[\s_-]*{_GEN}"
-)
+FAULT_TABLE_PATH = DATA_DIR / "faults.csv"
+ASSET_TABLE_PATH = DATA_DIR / "assets.csv"
+INVENTORY_PATH = DATA_DIR / "inventory.csv"
+INCIDENTS_CSV_PATH = DATA_DIR / "incidents.csv"
+INCIDENTS_DB_PATH = DATA_DIR / "incidents.db"
 
 
-class Asset(TypedDict):
-    """One generator of the fleet (a row of assets.csv). Dates are YYYY-MM-DD."""
-
-    asset_id: str
-    model: str
-    location: str
-    in_service_date: str
-    operating_hours: int
-
-
-class FaultStep(TypedDict):
-    """One test/inspection step of the troubleshooting procedures (a row of faults.csv).
-
-    parts lists the inventory items the step usually consumes (empty if none).
-    """
-
-    symptom_id: int
-    symptom: str
-    step: int
-    test_or_inspection: str
-    corrective_action: str
-    cause: str
-    parts: list[str]
-    wp: str
-    page: int
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+def _read_csv(path: Path) -> list[dict[str, str]]:
+    """Read a CSV file into a list of dicts."""
+    with path.open(newline="", encoding="utf-8") as fh:
+        return list(csv.DictReader(fh))
 
 
-class Incident(TypedDict):
-    """One record of the incident log.
-
-    type is "corrective" or "preventive"; symptom_id and step are None for preventive
-    records. parts_used lists inventory items separated by "; " (empty if none).
-    """
-
-    incident_id: str
-    date: str
-    asset_id: str
-    type: str
-    symptom_id: int | None
-    step: int | None
-    symptom_text: str
-    cause: str
-    action: str
-    parts_used: str
-    downtime_h: float
-    technician: str
-    wo_id: str
-    resolved: bool
+def _load_faults() -> list[dict[str, str]]:
+    return _read_csv(FAULT_TABLE_PATH)
 
 
-class LastIntervention(TypedDict):
-    """Most recent record of a machine, as reported by asset_stats.
-
-    symptom is the manual's symptom name, or None for a preventive record.
-    """
-
-    date: str
-    type: str
-    symptom: str | None
-    cause: str
-    action: str
-    wo_id: str
-    resolved: bool
+def _load_assets() -> list[dict[str, str]]:
+    return _read_csv(ASSET_TABLE_PATH)
 
 
-class OpenIncident(TypedDict):
-    """An intervention that found a problem and left it unresolved (resolved is False)."""
-
-    date: str
-    symptom: str | None
-    cause: str
-    action: str
-    wo_id: str
+def _load_inventory() -> list[dict[str, str]]:
+    return _read_csv(INVENTORY_PATH)
 
 
-class AssetStats(TypedDict):
-    """Failure statistics of one machine over a look-back window.
-
-    failures_by_symptom maps the manual's symptom text to its number of corrective
-    incidents in the window. last_intervention.symptom is None for a preventive record.
-    open_incidents lists every unresolved record of the machine, whatever its date,
-    newest first.
-    """
-
-    failures_last_window: int
-    failures_by_symptom: dict[str, int]
-    mtbf_days: float | None
-    mttr_hours: float | None
-    last_intervention: LastIntervention | None
-    repeat_failure: bool
-    open_incidents: list[OpenIncident]
+def _similarity(a: str, b: str) -> float:
+    """Return a 0..1 similarity score between two strings."""
+    return difflib.SequenceMatcher(None, a.lower(), b.lower()).ratio()
 
 
-class SymptomCandidate(TypedDict):
-    """One malfunction of the manual proposed for a symptom description, with its score."""
-
-    symptom_id: int
-    symptom: str
-    similarity: float
-
-
-class PartAvailability(TypedDict):
-    """Stock of one requested item. None means unknown item; quantity 0 means no stock."""
-
-    item: str
-    in_stock: bool
-    quantity: int | None
-    lead_time_days: int | None
-
-
-def match_symptom(text: str, k: int = config.SYMPTOM_CANDIDATES) -> list[SymptomCandidate]:
-    """Propose the malfunctions of the manual that best match a free-text symptom.
-
-    First layer of the intake node: it gives the candidates, and the intake LLM picks
-    one of them (or none) by reading the technician's sentence. The top 3 contained
-    the right malfunction for all 43 calibration sentences, the top 1 for 36.
-
-    Args:
-        text: Symptom as written by the technician.
-        k: Number of candidates to return.
-
-    Returns:
-        Up to k candidates (symptom_id, symptom title, similarity), best first.
-        Empty when the text is blank or when even the best similarity is below
-        config.SYMPTOM_MATCH_THRESHOLD: the symptom is not in the manual.
-
-    Raises:
-        ValueError: If k is smaller than 1.
-    """
-    if k < 1:
-        raise ValueError(f"k must be at least 1, got {k}.")
-    ranked = rank_symptoms(text)
-    if not ranked or ranked[0]["similarity"] < config.SYMPTOM_MATCH_THRESHOLD:
-        return []
-    return ranked[:k]
-
-
-def rank_symptoms(text: str) -> list[SymptomCandidate]:
-    """Rank the 19 malfunctions by cosine similarity with a symptom description.
-
-    No threshold is applied; match_symptom and the calibration script build on it.
-
-    Args:
-        text: Symptom as written by the technician.
-
-    Returns:
-        All malfunctions, best first; empty if text is blank.
-    """
-    if not text.strip():
-        return []
-    symptom_ids, titles, matrix = _symptom_matrix()
-    query = np.array(_embedder().embed_query(config.EMBED_QUERY_PREFIX + text))
-    # Rows of the matrix have unit length, so the dot product is the cosine similarity.
-    similarities = matrix @ (query / np.linalg.norm(query))
-    order = np.argsort(-similarities, kind="stable")
-    return [
-        {
-            "symptom_id": symptom_ids[i],
-            "symptom": titles[i],
-            "similarity": round(float(similarities[i]), SIMILARITY_DECIMALS),
-        }
-        for i in order
-    ]
-
-
-def get_asset(asset_id: str) -> Asset | None:
-    """Look up one generator of the fleet.
-
-    Accepts loose spellings of the id: "GEN-03", "gen3", "generator 3", "genset #3",
-    "gen three", "third generator" or "3rd gen".
-
-    Args:
-        asset_id: Machine id, as written by the technician or extracted by intake.
-
-    Returns:
-        Dict with asset_id, model, location, in_service_date and operating_hours,
-        or None if the machine is not in the fleet.
-    """
-    number = _asset_number(asset_id)
-    if number is None:
+def _parse_date(value: str | None) -> datetime | None:
+    if not value:
         return None
-    assets = load_assets()
-    rows = assets[assets["asset_id"] == f"GEN-{number:02d}"]
-    return _records(rows, ASSET_KEYS)[0] if not rows.empty else None
-
-
-def lookup_fault_table(
-    symptom_id: int | None = None, symptom: str | None = None
-) -> list[FaultStep]:
-    """Get the manual's troubleshooting steps for one of the 19 malfunctions.
-
-    Use it once the symptom is known, to list the checks to perform in order and the
-    cause each check detects. Give symptom_id if known, otherwise a symptom description.
-
-    Args:
-        symptom_id: Malfunction number from the troubleshooting index (WP 0008), 1 to 19.
-        symptom: Free-text symptom, used only when symptom_id is not given.
-
-    Returns:
-        Steps in order. Each has symptom_id, symptom, step, test_or_inspection,
-        corrective_action, cause (short name), parts (inventory items the step
-        usually consumes; pass them to check_parts), wp and page. Empty list if
-        the description matches no malfunction.
-
-    Raises:
-        ValueError: If neither argument is given, or symptom_id is outside 1..19.
-    """
-    if symptom_id is None and symptom is None:
-        raise ValueError("Give symptom_id (1 to 19) or a symptom description.")
-    if symptom_id is None:
-        candidates = match_symptom(symptom or "", k=1)
-        if not candidates:
-            return []
-        symptom_id = candidates[0]["symptom_id"]
-    faults = load_faults()
-    first, last = int(faults["symptom_id"].min()), int(faults["symptom_id"].max())
-    if not first <= symptom_id <= last:
-        raise ValueError(
-            f"Unknown symptom_id {symptom_id}. Valid ids: {first} to {last} "
-            "(troubleshooting index, WP 0008)."
-        )
-    rows = faults[faults["symptom_id"] == symptom_id].sort_values("step")
-    steps = _records(rows, FAULT_STEP_KEYS)
-    for step in steps:
-        step["parts"] = step["parts"].split(PART_SEPARATOR) if step["parts"] else []
-    return steps
-
-
-def query_incidents(
-    asset_id: str, symptom_id: int | None = None, since: str | None = None, limit: int = 20
-) -> list[Incident]:
-    """List past incidents of one generator, newest first.
-
-    Use it to see what already failed on this machine, how it was fixed and whether
-    the same symptom keeps coming back.
-
-    Args:
-        asset_id: Machine id, e.g. "GEN-03".
-        symptom_id: Keep only incidents of this malfunction number (1 to 19).
-        since: Keep only incidents on or after this date, as "YYYY-MM-DD".
-        limit: Maximum number of incidents to return, from 1 to 100.
-
-    Returns:
-        Incidents with incident_id, date, asset_id, type ("corrective" or "preventive"),
-        symptom_id, step, symptom_text, cause, action, parts_used, downtime_h,
-        technician, wo_id and resolved. Empty list if none match.
-
-    Raises:
-        ValueError: If asset_id is unknown, since is not YYYY-MM-DD or limit is outside 1..100.
-    """
-    asset = _known_asset(asset_id)
-    if since is not None:
-        _parse_date(since, "since")
-    if not 1 <= limit <= MAX_INCIDENTS:
-        raise ValueError(f"limit must be between 1 and {MAX_INCIDENTS}, got {limit}.")
-    params = (asset, symptom_id, symptom_id, since, since, limit)
-    with closing(connect_incidents()) as connection:
-        connection.row_factory = sqlite3.Row
-        rows = connection.execute(_INCIDENTS_QUERY, params).fetchall()
-    return [{**dict(row), "resolved": bool(row["resolved"])} for row in rows]
-
-
-def asset_stats(asset_id: str, window_days: int = 365) -> AssetStats:
-    """Summarise the failure history of one generator.
-
-    Use it to check whether a symptom is recurrent and how reliable the machine is,
-    before ranking causes. Counts cover the window_days before config.AS_OF_DATE.
-
-    Args:
-        asset_id: Machine id, e.g. "GEN-03".
-        window_days: Size of the look-back window, in days, from 1 to 1095.
-
-    Returns:
-        Dict with failures_last_window, failures_by_symptom ({symptom: count}),
-        mtbf_days, mttr_hours (null if not enough failures), last_intervention
-        (date, type, symptom, cause, action, wo_id, resolved), repeat_failure and
-        open_incidents (unresolved problems of any date: date, symptom, cause,
-        action, wo_id; check them, they may explain the current symptom).
-
-    Raises:
-        ValueError: If asset_id is unknown or window_days is outside 1..1095.
-    """
-    asset = _known_asset(asset_id)
-    if not 1 <= window_days <= MAX_WINDOW_DAYS:
-        raise ValueError(f"window_days must be between 1 and {MAX_WINDOW_DAYS}, got {window_days}.")
-    history = _history(asset)
-    start = pd.Timestamp(config.AS_OF_DATE - timedelta(days=window_days))
-    window = history[(history["day"] >= start) & (history["type"] == "corrective")]
-    titles = load_faults().groupby("symptom_id")["symptom"].first()
-    counts = window.groupby("symptom_id").size().reset_index(name="n")
-    counts = counts.sort_values(["n", "symptom_id"], ascending=[False, True])
-    gaps = window["day"].sort_values().diff().dt.days.dropna()
-    return {
-        "failures_last_window": len(window),
-        "failures_by_symptom": {
-            titles[int(row.symptom_id)]: int(row.n) for row in counts.itertuples()
-        },
-        "mtbf_days": round(float(gaps.mean()), 1) if len(gaps) else None,
-        "mttr_hours": round(float(window["downtime_h"].mean()), 1) if len(window) else None,
-        "last_intervention": _last_intervention(history, titles),
-        "repeat_failure": _has_repeat_failure(window),
-        "open_incidents": _open_incidents(history, titles),
-    }
-
-
-def check_parts(parts: list[str]) -> list[PartAvailability]:
-    """Check stock and lead time of the parts or consumables a repair needs.
-
-    Use it before planning a step that consumes parts, to know whether they are
-    available or must be ordered.
-
-    Args:
-        parts: Item names, e.g. ["antifreeze", "fan belt"].
-
-    Returns:
-        One entry per requested item, in the same order, with item (inventory name,
-        or the name as given if unknown), in_stock, quantity and lead_time_days.
-        quantity and lead_time_days are null for unknown items; quantity 0 means
-        out of stock.
-    """
-    inventory = load_inventory().set_index("item")
-    items = list(inventory.index)
-    result: list[PartAvailability] = []
-    for part in parts:
-        item = _find_item(part, items)
-        if item is None:
-            result.append(
-                {"item": part, "in_stock": False, "quantity": None, "lead_time_days": None}
-            )
+    for fmt in ("%Y-%m-%d", "%Y/%m/%d", "%d-%m-%Y"):
+        try:
+            return datetime.strptime(value.strip(), fmt)
+        except ValueError:
             continue
-        quantity = int(inventory.at[item, "quantity"])
-        lead_time = int(inventory.at[item, "lead_time_days"])
-        result.append(
-            {
-                "item": item,
-                "in_stock": quantity > 0,
-                "quantity": quantity,
-                "lead_time_days": lead_time,
-            }
-        )
-    return result
-
-
-def _records(rows: pd.DataFrame, keys: list[str]) -> list:
-    """Convert DataFrame rows to plain dicts with only the given keys (JSON-safe types)."""
-    return rows[keys].to_dict(orient="records")
-
-
-@lru_cache(maxsize=1)
-def _embedder() -> OllamaEmbeddings:
-    """Return the Ollama embedding client, created once (lru_cache)."""
-    return OllamaEmbeddings(model=config.EMBED_MODEL, base_url=config.OLLAMA_BASE_URL)
-
-
-@lru_cache(maxsize=1)
-def _symptom_matrix() -> tuple[list[int], list[str], np.ndarray]:
-    """Embed the title of each malfunction once per process (lru_cache).
-
-    Only the title: adding the test texts diluted it and tied overheating (11) with
-    "cranks but fails to start" (2) in the Phase 4 calibration.
-
-    Returns:
-        The symptom ids, their titles and a matrix with one unit-length row per title.
-    """
-    titles = load_faults().groupby("symptom_id", sort=True)["symptom"].first()
-    vectors = np.array(
-        _embedder().embed_documents([config.EMBED_DOCUMENT_PREFIX + title for title in titles])
-    )
-    unit_rows = vectors / np.linalg.norm(vectors, axis=1, keepdims=True)
-    return [int(i) for i in titles.index], list(titles), unit_rows
-
-
-def _asset_number(text: str) -> int | None:
-    """Read the machine number from "gen3", "generator three", "third genset", etc."""
-    cleaned = text.strip().lower()
-    if match := _ASSET_BY_NUMBER.fullmatch(cleaned):
-        token = match.group(1)
-        return int(token) if token.isdigit() else _NUMBER_WORDS[token]
-    if match := _ASSET_BY_ORDINAL.fullmatch(cleaned):
-        token = match.group(1)
-        return int(token[:-2]) if token[0].isdigit() else _ORDINAL_WORDS[token]
     return None
 
 
-def _find_item(name: str, items: list[str]) -> str | None:
-    """Find an inventory item: exact (case-insensitive), then substring, then close spelling.
+# ---------------------------------------------------------------------------
+# match_symptom
+# ---------------------------------------------------------------------------
+def match_symptom(text: str) -> tuple[int | None, float]:
+    """-> (symptom_id, similarity) used by intake.
 
-    When several items contain the name, the first in inventory order is returned.
+    Matches free-text symptom description against the 19 malfunctions in
+    ``faults.csv`` and returns the best-matching symptom_id with a
+    similarity score in [0, 1].  Returns ``(None, 0.0)`` when no reasonable
+    match is found (similarity < 0.5).
     """
-    wanted = name.strip().lower()
-    if not wanted:
-        return None
-    lowered = [item.lower() for item in items]
-    if wanted in lowered:
-        return items[lowered.index(wanted)]
-    for item, low in zip(items, lowered, strict=True):
-        if wanted in low:
-            return item
-    close = difflib.get_close_matches(wanted, lowered, n=1, cutoff=PART_MATCH_CUTOFF)
-    return items[lowered.index(close[0])] if close else None
+    faults = _load_faults()
+    seen: dict[int, str] = {}
+    for row in faults:
+        sid = int(row["symptom_id"])
+        if sid not in seen:
+            seen[sid] = row["symptom"]
+
+    best_id: int | None = None
+    best_score = 0.0
+    for sid, symptom in seen.items():
+        score = _similarity(text, symptom)
+        if score > best_score:
+            best_score = score
+            best_id = sid
+
+    if best_score < 0.5:
+        return None, 0.0
+    return best_id, best_score
 
 
-def _known_asset(asset_id: str) -> str:
-    """Return the canonical id of a fleet machine, or raise a ValueError listing the valid ids."""
-    asset = get_asset(asset_id)
-    if asset is None:
-        valid = ", ".join(load_assets()["asset_id"])
-        raise ValueError(f"Unknown asset_id {asset_id!r}. Valid ids: {valid}.")
-    return asset["asset_id"]
+# ---------------------------------------------------------------------------
+# get_asset
+# ---------------------------------------------------------------------------
+def get_asset(asset_id: str) -> dict | None:
+    """Look up an asset by id from ``assets.csv``."""
+    assets = _load_assets()
+    for row in assets:
+        if row["asset_id"] == asset_id:
+            return {
+                "asset_id": row["asset_id"],
+                "model": row["model"],
+                "location": row["location"],
+                "operating_hours": int(row["operating_hours"]),
+                "in_service_date": row["in_service_date"],
+            }
+    return None
 
 
-def _parse_date(value: str, name: str) -> date:
-    """Parse a YYYY-MM-DD date, or raise a ValueError naming the argument."""
-    try:
-        if _ISO_DATE.fullmatch(value):
-            return date.fromisoformat(value)
-    except ValueError:
-        pass  # A well-shaped but impossible date, such as 2026-02-30: same message below.
-    raise ValueError(f"{name} must be a date as YYYY-MM-DD, got {value!r}.")
+# ---------------------------------------------------------------------------
+# lookup_fault_table
+# ---------------------------------------------------------------------------
+def lookup_fault_table(
+    symptom_id: int | None = None,
+    symptom: str | None = None,
+) -> list[dict]:
+    """-> [{symptom_id, symptom, step, test_or_inspection, corrective_action, wp, page}]
+
+    Look up fault-table rows by symptom_id or by symptom text.  When
+    ``symptom`` is given, fuzzy-matches against the symptom column.
+    """
+    faults = _load_faults()
+    results: list[dict] = []
+
+    if symptom_id is not None:
+        for row in faults:
+            if int(row["symptom_id"]) == symptom_id:
+                results.append(
+                    {
+                        "symptom_id": int(row["symptom_id"]),
+                        "symptom": row["symptom"],
+                        "step": int(row["step"]),
+                        "test_or_inspection": row["test_or_inspection"],
+                        "corrective_action": row["corrective_action"],
+                        "wp": row["wp"],
+                        "page": row["page"],
+                    }
+                )
+        return results
+
+    if symptom is not None:
+        seen_ids: set[int] = set()
+        for row in faults:
+            score = _similarity(symptom, row["symptom"])
+            if score >= 0.6:
+                sid = int(row["symptom_id"])
+                if sid not in seen_ids:
+                    seen_ids.add(sid)
+        for sid in sorted(seen_ids):
+            for row in faults:
+                if int(row["symptom_id"]) == sid:
+                    results.append(
+                        {
+                            "symptom_id": int(row["symptom_id"]),
+                            "symptom": row["symptom"],
+                            "step": int(row["step"]),
+                            "test_or_inspection": row["test_or_inspection"],
+                            "corrective_action": row["corrective_action"],
+                            "wp": row["wp"],
+                            "page": row["page"],
+                        }
+                    )
+        return results
+
+    return results
 
 
-def _history(asset_id: str) -> pd.DataFrame:
-    """All records of one machine up to config.AS_OF_DATE, with a datetime column "day"."""
-    query = "SELECT * FROM incidents WHERE asset_id = ? AND date <= ? ORDER BY date, incident_id"
-    with closing(connect_incidents()) as connection:
-        history = pd.read_sql_query(
-            query, connection, params=(asset_id, config.AS_OF_DATE.isoformat())
-        )
-    return history.assign(day=pd.to_datetime(history["date"]))
+# ---------------------------------------------------------------------------
+# query_incidents
+# ---------------------------------------------------------------------------
+def query_incidents(
+    asset_id: str,
+    symptom_id: int | None = None,
+    since: str | None = None,
+    limit: int = 20,
+) -> list[dict]:
+    """Query incidents from the SQLite database."""
+    if not INCIDENTS_DB_PATH.exists():
+        # Fall back to CSV if the DB hasn't been built yet
+        if not INCIDENTS_CSV_PATH.exists():
+            return []
+        rows = _read_csv(INCIDENTS_CSV_PATH)
+    else:
+        conn = sqlite3.connect(str(INCIDENTS_DB_PATH))
+        conn.row_factory = sqlite3.Row
+        try:
+            cur = conn.cursor()
+            sql = "SELECT * FROM incidents WHERE asset_id = ?"
+            params: list[Any] = [asset_id]
+            if symptom_id is not None:
+                sql += " AND symptom_id = ?"
+                params.append(symptom_id)
+            if since is not None:
+                sql += " AND date >= ?"
+                params.append(since)
+            sql += " ORDER BY date DESC LIMIT ?"
+            params.append(limit)
+            cur.execute(sql, params)
+            rows = [dict(r) for r in cur.fetchall()]
+        finally:
+            conn.close()
+        return rows
+
+    # CSV fallback path
+    filtered: list[dict] = []
+    since_dt = _parse_date(since) if since else None
+    for row in rows:
+        if row.get("asset_id") != asset_id:
+            continue
+        if symptom_id is not None and int(row.get("symptom_id", -1)) != symptom_id:
+            continue
+        if since_dt is not None:
+            row_dt = _parse_date(row.get("date", ""))
+            if row_dt is None or row_dt < since_dt:
+                continue
+        filtered.append(row)
+    filtered.sort(key=lambda r: r.get("date", ""), reverse=True)
+    return filtered[:limit]
 
 
-def _last_intervention(history: pd.DataFrame, titles: pd.Series) -> LastIntervention | None:
-    """The most recent record of any type, or None if the machine has no history."""
-    if history.empty:
-        return None
-    last = history.iloc[-1]
-    preventive = pd.isna(last["symptom_id"])
+# ---------------------------------------------------------------------------
+# asset_stats
+# ---------------------------------------------------------------------------
+def asset_stats(asset_id: str, window_days: int = 365) -> dict:
+    """-> {failures_last_window, failures_by_symptom, mtbf_days, mttr_hours,
+           last_intervention, repeat_failure}
+
+    Computes statistics for an asset from incident history.
+    """
+    if INCIDENTS_DB_PATH.exists():
+        conn = sqlite3.connect(str(INCIDENTS_DB_PATH))
+        conn.row_factory = sqlite3.Row
+        try:
+            cur = conn.cursor()
+            cur.execute(
+                "SELECT * FROM incidents WHERE asset_id = ? ORDER BY date",
+                (asset_id,),
+            )
+            rows = [dict(r) for r in cur.fetchall()]
+        finally:
+            conn.close()
+    else:
+        if not INCIDENTS_CSV_PATH.exists():
+            return {
+                "failures_last_window": 0,
+                "failures_by_symptom": {},
+                "mtbf_days": 0.0,
+                "mttr_hours": 0.0,
+                "last_intervention": None,
+                "repeat_failure": False,
+            }
+        rows = _read_csv(INCIDENTS_CSV_PATH)
+        rows = [r for r in rows if r.get("asset_id") == asset_id]
+
+    now = datetime.now()
+    window_start = now - timedelta(days=window_days)
+
+    parsed: list[dict] = []
+    for row in rows:
+        dt = _parse_date(row.get("date", ""))
+        if dt is None:
+            continue
+        parsed.append({**row, "_dt": dt})
+
+    in_window = [r for r in parsed if r["_dt"] >= window_start]
+    failures_last_window = len(
+        [r for r in in_window if r.get("type", "").lower() == "corrective"]
+    )
+
+    failures_by_symptom: dict[str, int] = {}
+    for r in in_window:
+        if r.get("type", "").lower() == "corrective":
+            sid = r.get("symptom_id", "unknown")
+            failures_by_symptom[str(sid)] = failures_by_symptom.get(str(sid), 0) + 1
+
+    corrective_dates = sorted(
+        [r["_dt"] for r in parsed if r.get("type", "").lower() == "corrective"]
+    )
+    if len(corrective_dates) >= 2:
+        gaps = [
+            (corrective_dates[i + 1] - corrective_dates[i]).total_seconds() / 86400.0
+            for i in range(len(corrective_dates) - 1)
+        ]
+        mtbf_days = statistics.mean(gaps)
+    else:
+        mtbf_days = 0.0
+
+    downtimes = [
+        float(r.get("downtime_h", 0) or 0)
+        for r in parsed
+        if r.get("type", "").lower() == "corrective"
+    ]
+    mttr_hours = statistics.mean(downtimes) if downtimes else 0.0
+
+    if parsed:
+        last = max(parsed, key=lambda r: r["_dt"])
+        last_intervention = last["date"]
+    else:
+        last_intervention = None
+
+    symptom_counts: dict[str, int] = {}
+    for r in in_window:
+        if r.get("type", "").lower() == "corrective":
+            sid = str(r.get("symptom_id", "unknown"))
+            symptom_counts[sid] = symptom_counts.get(sid, 0) + 1
+    repeat_failure = any(c >= 2 for c in symptom_counts.values())
+
     return {
-        "date": last["date"],
-        "type": last["type"],
-        "symptom": None if preventive else titles[int(last["symptom_id"])],
-        "cause": last["cause"],
-        "action": last["action"],
-        "wo_id": last["wo_id"],
-        "resolved": bool(last["resolved"]),
+        "failures_last_window": failures_last_window,
+        "failures_by_symptom": failures_by_symptom,
+        "mtbf_days": round(mtbf_days, 2),
+        "mttr_hours": round(mttr_hours, 2),
+        "last_intervention": last_intervention,
+        "repeat_failure": repeat_failure,
     }
 
 
-def _open_incidents(history: pd.DataFrame, titles: pd.Series) -> list[OpenIncident]:
-    """Unresolved records of the machine, newest first (not limited to the window)."""
-    pending = history[history["resolved"] == 0].iloc[::-1]
-    return [
-        {
-            "date": row.date,
-            "symptom": None if pd.isna(row.symptom_id) else titles[int(row.symptom_id)],
-            "cause": row.cause,
-            "action": row.action,
-            "wo_id": row.wo_id,
-        }
-        for row in pending.itertuples()
-    ]
+# ---------------------------------------------------------------------------
+# check_parts
+# ---------------------------------------------------------------------------
+def check_parts(parts: list[str]) -> list[dict]:
+    """-> [{item, in_stock, quantity, lead_time_days}]
 
-
-def _has_repeat_failure(window: pd.DataFrame) -> bool:
-    """True if one symptom has two corrective incidents within REPEAT_FAILURE_DAYS."""
-    for _, incidents in window.groupby("symptom_id"):
-        gaps = incidents["day"].sort_values().diff().dt.days
-        if (gaps <= config.REPEAT_FAILURE_DAYS).any():
-            return True
-    return False
+    Looks up each part name in ``inventory.csv`` (case-insensitive,
+    substring match on item name).
+    """
+    inventory = _load_inventory()
+    results: list[dict] = []
+    for part in parts:
+        matched = False
+        for row in inventory:
+            if part.lower() in row["item"].lower():
+                results.append(
+                    {
+                        "item": row["item"],
+                        "in_stock": row["in_stock"].lower() == "yes",
+                        "quantity": int(row["quantity"]),
+                        "lead_time_days": int(row["lead_time_days"]),
+                    }
+                )
+                matched = True
+                break
+        if not matched:
+            results.append(
+                {
+                    "item": part,
+                    "in_stock": False,
+                    "quantity": 0,
+                    "lead_time_days": -1,
+                }
+            )
+    return results
