@@ -45,7 +45,6 @@ Available tools:
 - lookup_fault_table(symptom_id) -> troubleshooting steps with tests, actions, causes, parts
 - query_incidents(asset_id, symptom_id) -> past incidents of this machine
 - asset_stats(asset_id) -> MTBF, MTTR, failures, open incidents
-- check_parts(parts) -> stock availability
 
 Return a JSON object with:
 - "hypotheses": list of {{symptom_id, symptom, confidence, evidence: [wp, page, incident_ids]}}
@@ -62,13 +61,21 @@ INPUTS:
 - equipment: {equipment}
 - symptom: {symptom}
 - hypotheses: {hypotheses}
+- plan_steps: {plan_steps}
+
+The plan_steps above are ALREADY built from the fault table (lookup_fault_table) with
+correct WP, page, parts, cause, and test_or_inspection for each step of the symptom.
+Do NOT invent new WP, page, or parts values.
+
+YOUR TASK: Review, order, and prioritize these steps. You may:
+- Reorder steps if a different sequence makes sense
+- Skip steps that are not relevant for this specific case
+- Add safety_warnings based on the test_or_inspection descriptions
+- Adjust the step numbering (1, 2, 3...)
 
 OUTPUT: A JSON object with a single key "plan" containing a list of steps.
-Each step must contain:
-{{"step": 1, "action": "Check coolant level", "wp": "0009", "page": 42, "parts": [], "safety_warnings": []}}
-
-Use lookup_fault_table results to get the correct WP, page, and parts for each step.
-Cite the manual for every action. Start from step 1 and proceed in order.
+Each step must keep its wp, page, parts, cause, and test_or_inspection from plan_steps.
+Only the action text and order may be adjusted.
 
 Return JSON ONLY: {{"plan": [...]}}.
 """
@@ -81,6 +88,7 @@ CONTEXT:
 - diagnosis_status: {diagnosis_status}
 - hypotheses: {hypotheses}
 - plan: {plan}
+- evidence: {evidence}
 - work_order_id: {work_order_id}
 - escalation_reason: {escalation_reason}
 
