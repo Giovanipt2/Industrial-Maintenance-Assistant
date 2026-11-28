@@ -39,6 +39,8 @@ class AgentState(TypedDict, total=False):
     supervisor_comment: str
     approval: str
     approver: str
+    reject_count: int
+    plan_notes: str
 
     work_order_id: str
     escalation_reason: str

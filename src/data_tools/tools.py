@@ -11,10 +11,21 @@ from __future__ import annotations
 
 import sqlite3
 from datetime import date, datetime
+from functools import lru_cache
 from typing import Any
 
+import numpy as np
 import config
 from data_tools.store import connect_incidents, load_assets, load_faults, load_inventory
+
+
+def _parse_page(v: Any) -> int:
+    """Extract first integer from a page value that may be '9-4' or '9'."""
+    if v is None:
+        return 0
+    s = str(v).strip()
+    m = re.search(r"\d+", s)
+    return int(m.group()) if m else 0
 
 
 def _parse_date(value: str | None) -> date | None:
@@ -27,46 +38,54 @@ def _parse_date(value: str | None) -> date | None:
             continue
     return None
 
+
+def _split_parts(v: Any) -> list[str]:
+    """Split a parts string like 'a; b; c' into a list, ignoring empties."""
+    if v is None:
+        return []
+    return [p.strip() for p in str(v).split(";") if p.strip()]
+
+
 # ---------------------------------------------------------------------------
-# match_symptom
+# Symptom index with embeddings (cached once per process)
 # ---------------------------------------------------------------------------
+@lru_cache(maxsize=1)
+def _symptom_index():
+    f = load_faults().drop_duplicates("symptom_id").sort_values("symptom_id")
+    titles = [str(t) for t in f["symptom"].tolist()]
+    ids = [int(i) for i in f["symptom_id"].tolist()]
+    from knowledge.index import embedder
+    emb = embedder().embed_documents(
+        [config.EMBED_DOCUMENT_PREFIX + t for t in titles]
+    )
+    mat = np.array(emb)
+    mat = mat / np.linalg.norm(mat, axis=1, keepdims=True)
+    return ids, titles, mat
+
+
 def match_symptom(text: str, k: int = 3) -> list[dict]:
     """-> [{symptom_id, symptom, similarity}] best first, [] if not in the manual.
 
-    Uses embeddings (embedder()) with the 0.55 threshold from config.
+    Uses embeddings with the search_query prefix, threshold from config.
+    Returns only candidates above SYMPTOM_MATCH_THRESHOLD.
     """
-    from knowledge.index import embedder
-
-    faults = load_faults()
-    seen: dict[int, str] = {}
-    for _, row in faults.iterrows():
-        sid = int(row["symptom_id"])
-        if sid not in seen:
-            seen[sid] = str(row["symptom"])
-
     if not text.strip():
         return []
 
-    embed = embedder()
-    query_vec = embed.embed_query(text)
+    ids, titles, mat = _symptom_index()
+    from knowledge.index import embedder
+    q = np.array(embedder().embed_query(config.EMBED_QUERY_PREFIX + text))
+    q = q / np.linalg.norm(q)
+    sims = mat @ q
+    top = np.argsort(-sims)[:k]
 
-    scores: list[tuple[int, float]] = []
-    for sid, symptom in seen.items():
-        sym_vec = embed.embed_query(symptom)
-        dot = sum(a * b for a, b in zip(query_vec, sym_vec))
-        norm_a = sum(a * a for a in query_vec) ** 0.5
-        norm_b = sum(b * b for b in sym_vec) ** 0.5
-        sim = dot / (norm_a * norm_b) if norm_a and norm_b else 0.0
-        scores.append((sid, sim))
+    if sims[top[0]] < config.SYMPTOM_MATCH_THRESHOLD:
+        return []
 
-    scores.sort(key=lambda x: -x[1])
-    results = []
-    for sid, sim in scores[:k]:
-        if sim >= config.SYMPTOM_MATCH_THRESHOLD:
-            results.append(
-                {"symptom_id": sid, "symptom": seen[sid], "similarity": round(sim, 4)}
-            )
-    return results
+    return [
+        {"symptom_id": int(ids[i]), "symptom": titles[i], "similarity": round(float(sims[i]), 4)}
+        for i in top
+    ]
 
 
 # ---------------------------------------------------------------------------
@@ -90,10 +109,6 @@ def get_asset(asset_id: str) -> dict | None:
     raise ValueError(f"Unknown asset_id '{asset_id}'. Valid ids: GEN-01 … GEN-06")
 
 
-def validate_asset_id(asset_id: str) -> None:
-    """Validate that asset_id exists; raise ValueError otherwise."""
-    get_asset(asset_id)
-
 # ---------------------------------------------------------------------------
 # lookup_fault_table
 # ---------------------------------------------------------------------------
@@ -103,8 +118,11 @@ def lookup_fault_table(
 ) -> list[dict]:
     """-> [{symptom_id, symptom, step, test_or_inspection, corrective_action, cause, parts, wp, page}]
 
-    Look up fault-table rows by symptom_id.  page is an integer.
+    Look up fault-table rows by symptom_id.  page is an integer, parts is a list.
     """
+    if symptom_id is None and symptom is None:
+        raise ValueError("lookup_fault_table requires symptom_id or symptom")
+
     faults = load_faults()
     results: list[dict] = []
 
@@ -119,9 +137,9 @@ def lookup_fault_table(
                         "test_or_inspection": str(row["test_or_inspection"]),
                         "corrective_action": str(row["corrective_action"]),
                         "cause": str(row.get("cause", "")),
-                        "parts": str(row.get("parts", "")),
+                        "parts": _split_parts(row.get("parts", "")),
                         "wp": str(row["wp"]),
-                        "page": int(row["page"]),
+                        "page": _parse_page(row.get("page", 0)),
                     }
                 )
         return results
@@ -143,9 +161,9 @@ def lookup_fault_table(
                             "test_or_inspection": str(row["test_or_inspection"]),
                             "corrective_action": str(row["corrective_action"]),
                             "cause": str(row.get("cause", "")),
-                            "parts": str(row.get("parts", "")),
+                            "parts": _split_parts(row.get("parts", "")),
                             "wp": str(row["wp"]),
-                            "page": int(row["page"]),
+                            "page": _parse_page(row.get("page", 0)),
                         }
                     )
         return results
@@ -162,7 +180,13 @@ def query_incidents(
     since: str | None = None,
     limit: int = 20,
 ) -> list[dict]:
-    """Query incidents from the SQLite database (read-only via store.connect_incidents)."""
+    """Query incidents from the SQLite database (read-only via store.connect_incidents).
+
+    limit is bounded to 1..100.
+    """
+    if not 1 <= limit <= 100:
+        raise ValueError(f"limit must be between 1 and 100, got {limit}")
+
     conn = connect_incidents()
     try:
         conn.row_factory = sqlite3.Row
@@ -194,7 +218,7 @@ def asset_stats(asset_id: str, window_days: int = 365) -> dict:
     Computes statistics for an asset from incident history.
     All dates compared against config.AS_OF_DATE for reproducibility.
     """
-    get_asset(asset_id)
+    get_asset(asset_id)  # validates
 
     conn = connect_incidents()
     try:
@@ -262,7 +286,10 @@ def asset_stats(asset_id: str, window_days: int = 365) -> dict:
     )
     symptom_counts: dict[str, int] = {}
     for r in parsed:
-        if r.get("type", "").lower() == "corrective" and r["_dt"] >= repeat_window_start:
+        if (
+            r.get("type", "").lower() == "corrective"
+            and r["_dt"] >= repeat_window_start
+        ):
             sid = str(r.get("symptom_id", "unknown"))
             symptom_counts[sid] = symptom_counts.get(sid, 0) + 1
     repeat_failure = any(c >= 2 for c in symptom_counts.values())
@@ -299,14 +326,17 @@ def check_parts(parts: list[str]) -> list[dict]:
 
     Looks up each part name in ``inventory.csv``.
     Exact match first, then substring match. in_stock = quantity > 0.
+    Ignores empty strings.
     """
     inventory = load_inventory()
     results: list[dict] = []
     for part in parts:
+        if not part or not part.strip():
+            continue
         matched = False
         # Exact match first
         for _, row in inventory.iterrows():
-            if str(row["item"]).lower() == part.lower():
+            if str(row["item"]).lower() == part.strip().lower():
                 results.append(
                     {
                         "item": str(row["item"]),
@@ -321,7 +351,7 @@ def check_parts(parts: list[str]) -> list[dict]:
             continue
         # Substring match fallback
         for _, row in inventory.iterrows():
-            if part.lower() in str(row["item"]).lower():
+            if part.strip().lower() in str(row["item"]).lower():
                 results.append(
                     {
                         "item": str(row["item"]),
@@ -335,7 +365,7 @@ def check_parts(parts: list[str]) -> list[dict]:
         if not matched:
             results.append(
                 {
-                    "item": part,
+                    "item": part.strip(),
                     "in_stock": False,
                     "quantity": 0,
                     "lead_time_days": -1,

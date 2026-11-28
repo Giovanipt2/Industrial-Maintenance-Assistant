@@ -19,11 +19,11 @@ INTAKE_WITH_CANDIDATES_PROMPT = """You are the intake node. The symptom candidat
 
 The technician said: "{symptom}"
 
-Choose ONE symptom_id that best matches, or respond with "none" if no candidate fits.
+Choose ONE symptom_id that best matches from the candidates above, or respond with null if no candidate fits.
 Candidates are ranked by similarity; prefer the higher rank unless the description contradicts it.
-Answer none if no candidate describes the problem.
+Answer null if no candidate describes the problem.
 
-Respond with JSON: {"symptom_id": 11} or {"symptom_id": "none"}
+Respond with JSON: {"symptom_id": 11} or {"symptom_id": null}
 """
 
 DIAGNOSE_PROMPT = """You are the diagnosis agent for an industrial maintenance assistant.
@@ -45,6 +45,8 @@ Available tools:
 - lookup_fault_table(symptom_id) -> troubleshooting steps with tests, actions, causes, parts
 - query_incidents(asset_id, symptom_id) -> past incidents of this machine
 - asset_stats(asset_id) -> MTBF, MTTR, failures, open incidents
+
+Call tools in this order: lookup_fault_table → query_incidents(asset_id, symptom_id) → asset_stats → answer.
 
 Return a JSON object with:
 - "hypotheses": list of {{symptom_id, symptom, confidence, evidence: [wp, page, incident_ids]}}

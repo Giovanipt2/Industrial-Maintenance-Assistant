@@ -15,6 +15,7 @@ CLAUDE.md
 
 # Agent checkpoints
 data/checkpoints.sqlite*
+data/runtime/
 work_orders/*.md
 
 # Environment
@@ -22,4 +23,3 @@ work_orders/*.md
 
 # Generated aggregate files
 src/all.txt
-src/all.py

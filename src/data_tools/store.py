@@ -36,7 +36,7 @@ def load_faults() -> pd.DataFrame:
     Raises:
         FileNotFoundError: If faults.csv is missing.
     """
-    return _read_csv(config.FAULTS_CSV).astype({"symptom_id": int, "step": int, "page": int})
+    return _read_csv(config.FAULTS_CSV).astype({"symptom_id": int, "step": int})
 
 
 @lru_cache(maxsize=1)

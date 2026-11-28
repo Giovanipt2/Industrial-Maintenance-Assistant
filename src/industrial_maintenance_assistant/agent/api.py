@@ -59,7 +59,7 @@ def start_run(message: str, thread_id: str) -> Iterator[dict]:
     }
     config = {
         "configurable": {"thread_id": thread_id},
-        "recursion_limit": 50,
+        "recursion_limit": RECURSION_LIMIT,
     }
 
     for event in graph.stream(state, config=config, stream_mode="updates"):
@@ -86,7 +86,7 @@ def resume_run(thread_id: str, decision: dict) -> Iterator[dict]:
     graph = get_graph()
     config = {
         "configurable": {"thread_id": thread_id},
-        "recursion_limit": 50,
+        "recursion_limit": RECURSION_LIMIT,
     }
 
     for event in graph.stream(Command(resume=decision), config=config, stream_mode="updates"):
@@ -117,11 +117,15 @@ def get_result(thread_id: str) -> dict[str, Any]:
     config = {"configurable": {"thread_id": thread_id}}
 
     state = graph.get_state(config)
-    if state is None:
+    if not state.values:
         return {"status": "not_found"}
 
     v = state.values
     next_node = state.next
+
+    # state.next is a tuple like ("human_approval",)
+    if isinstance(next_node, (tuple, list)):
+        next_node = next_node[0] if next_node else None
 
     if next_node == "human_approval" and not v.get("final_answer"):
         status = "waiting_approval"

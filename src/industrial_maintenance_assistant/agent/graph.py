@@ -70,7 +70,7 @@ def build_graph() -> StateGraph:
 def compile_graph():
     builder = build_graph()
     CHECKPOINT_DB.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(str(CHECKPOINT_DB))
+    conn = sqlite3.connect(str(CHECKPOINT_DB), check_same_thread=False)
     checkpointer = SqliteSaver(conn)
     compiled = builder.compile(checkpointer=checkpointer)
     return compiled, checkpointer
