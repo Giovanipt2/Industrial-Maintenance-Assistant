@@ -8,11 +8,12 @@ async functions used by Streamlit and evaluation:
 
 from __future__ import annotations
 
-import asyncio
 from typing import Any, Iterator
 
 from langchain_core.messages import HumanMessage
-from agent.graph import compile_graph
+from langgraph.types import Command
+
+from industrial_maintenance_assistant.agent.graph import compile_graph
 
 _compiled_graph = None
 
@@ -47,7 +48,6 @@ async def start_run(message: str, thread_id: str) -> Iterator[dict]:
 
 async def resume_run(thread_id: str, decision: dict) -> Iterator[dict]:
     """Resume after interrupt. decision = {decision, comment, edits, approver}."""
-    from langgraph.types import Command
     graph = await get_graph()
     config = {"configurable": {"thread_id": thread_id}}
 

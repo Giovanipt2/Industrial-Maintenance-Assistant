@@ -52,7 +52,7 @@ SEARCH_TOP_K = 5
 SEARCH_CANDIDATES = 20
 # Standard constant of Reciprocal Rank Fusion: score = sum(1 / (RRF_K + rank)).
 RRF_K = 60
-CHROMA_COLLECTION = "tm_9_6115_642_10"
+CHROMA_COLLECTION = "tm_9_6115-642-10"
 
 # Calibrated in Phase 4 on 43 in-manual and 10 out-of-manual technician sentences: any value
 # from 0.54 to 0.59 keeps all 36 correct matches and rejects 9 of 10 out-of-manual ones;
