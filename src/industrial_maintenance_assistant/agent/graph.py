@@ -1,6 +1,7 @@
 """LangGraph StateGraph for the agent (Person 3).
 
 Wires all 10 nodes with conditional edges, sync SQLite checkpointer.
+No `_next` field in state; routers read real fields.
 """
 
 from __future__ import annotations
@@ -17,7 +18,6 @@ from industrial_maintenance_assistant.agent import nodes
 def build_graph() -> StateGraph:
     builder = StateGraph(AgentState)
 
-    # Add all nodes
     builder.add_node("intake", nodes.intake)
     builder.add_node("diagnose_agent", nodes.diagnose_agent)
     builder.add_node("diagnose_tools", nodes.diagnose_tools)
@@ -29,10 +29,9 @@ def build_graph() -> StateGraph:
     builder.add_node("handoff_to_expert", nodes.handoff_to_expert)
     builder.add_node("respond", nodes.respond)
 
-    # Entry point
     builder.set_entry_point("intake")
 
-    # Edges
+    # Conditional edges (router reads state)
     builder.add_conditional_edges("intake", nodes.route_intake, {
         "diagnose_agent": "diagnose_agent",
         "handoff_to_expert": "handoff_to_expert",
@@ -42,9 +41,8 @@ def build_graph() -> StateGraph:
         "planner": "planner",
         "handoff_to_expert": "handoff_to_expert",
     })
-    builder.add_conditional_edges("diagnose_tools", nodes.route_diagnose, {
-        "diagnose_agent": "diagnose_agent",
-    })
+    # diagnose_tools → diagnose_agent is a direct edge (loop back for ReAct)
+    builder.add_edge("diagnose_tools", "diagnose_agent")
     builder.add_conditional_edges("planner", nodes.route_planner, {"executor": "executor"})
     builder.add_conditional_edges("executor", nodes.route_executor, {
         "executor": "executor",
@@ -63,17 +61,13 @@ def build_graph() -> StateGraph:
     })
     builder.add_conditional_edges("create_work_order", nodes.route_work_order, {"respond": "respond"})
     builder.add_conditional_edges("handoff_to_expert", nodes.route_handoff, {"respond": "respond"})
-    builder.add_conditional_edges("respond", nodes.route_end, {"__end__": END})
+    # respond → END directly
+    builder.add_edge("respond", END)
 
     return builder
 
 
 def compile_graph():
-    """Compile the graph with sync SQLite checkpointer.
-
-    Returns (compiled_graph, checkpointer) so the caller can manage the
-    checkpointer lifecycle (close the sqlite connection when done).
-    """
     builder = build_graph()
     CHECKPOINT_DB.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(str(CHECKPOINT_DB))

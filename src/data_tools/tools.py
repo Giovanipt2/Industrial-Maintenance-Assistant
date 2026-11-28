@@ -1,120 +1,98 @@
 """Structured data tools for the Industrial Maintenance Assistant (Person 2).
 
 All functions read from local CSV / SQLite sources under ``data/processed/``
-and return plain Python data structures.  No external dependencies beyond the
-standard library are used so Person 3 can import these modules without
-installing anything extra.
+and return plain Python data structures.
+
+Uses config.* for paths and store.load_*() for cached pandas DataFrames.
+All dates are compared against config.AS_OF_DATE so results are reproducible.
 """
 
 from __future__ import annotations
 
-import csv
-import difflib
 import sqlite3
-import statistics
-from datetime import datetime, timedelta
-from pathlib import Path
+from datetime import date, datetime
 from typing import Any
 
-# ---------------------------------------------------------------------------
-# Path resolution
-# ---------------------------------------------------------------------------
-# this file: <root>/src/data_tools/tools.py
-_PROJECT_ROOT = Path(__file__).resolve().parents[2]
-DATA_DIR = _PROJECT_ROOT / "data" / "processed"
-
-FAULT_TABLE_PATH = DATA_DIR / "faults.csv"
-ASSET_TABLE_PATH = DATA_DIR / "assets.csv"
-INVENTORY_PATH = DATA_DIR / "inventory.csv"
-INCIDENTS_CSV_PATH = DATA_DIR / "incidents.csv"
-INCIDENTS_DB_PATH = DATA_DIR / "incidents.db"
+import config
+from data_tools.store import connect_incidents, load_assets, load_faults, load_inventory
 
 
-# ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
-def _read_csv(path: Path) -> list[dict[str, str]]:
-    """Read a CSV file into a list of dicts."""
-    with path.open(newline="", encoding="utf-8") as fh:
-        return list(csv.DictReader(fh))
-
-
-def _load_faults() -> list[dict[str, str]]:
-    return _read_csv(FAULT_TABLE_PATH)
-
-
-def _load_assets() -> list[dict[str, str]]:
-    return _read_csv(ASSET_TABLE_PATH)
-
-
-def _load_inventory() -> list[dict[str, str]]:
-    return _read_csv(INVENTORY_PATH)
-
-
-def _similarity(a: str, b: str) -> float:
-    """Return a 0..1 similarity score between two strings."""
-    return difflib.SequenceMatcher(None, a.lower(), b.lower()).ratio()
-
-
-def _parse_date(value: str | None) -> datetime | None:
+def _parse_date(value: str | None) -> date | None:
     if not value:
         return None
     for fmt in ("%Y-%m-%d", "%Y/%m/%d", "%d-%m-%Y"):
         try:
-            return datetime.strptime(value.strip(), fmt)
+            return datetime.strptime(value.strip(), fmt).date()
         except ValueError:
             continue
     return None
 
-
 # ---------------------------------------------------------------------------
 # match_symptom
 # ---------------------------------------------------------------------------
-def match_symptom(text: str) -> tuple[int | None, float]:
-    """-> (symptom_id, similarity) used by intake.
+def match_symptom(text: str, k: int = 3) -> list[dict]:
+    """-> [{symptom_id, symptom, similarity}] best first, [] if not in the manual.
 
-    Matches free-text symptom description against the 19 malfunctions in
-    ``faults.csv`` and returns the best-matching symptom_id with a
-    similarity score in [0, 1].  Returns ``(None, 0.0)`` when no reasonable
-    match is found (similarity < 0.5).
+    Uses embeddings (embedder()) with the 0.55 threshold from config.
     """
-    faults = _load_faults()
+    from knowledge.index import embedder
+
+    faults = load_faults()
     seen: dict[int, str] = {}
-    for row in faults:
+    for _, row in faults.iterrows():
         sid = int(row["symptom_id"])
         if sid not in seen:
-            seen[sid] = row["symptom"]
+            seen[sid] = str(row["symptom"])
 
-    best_id: int | None = None
-    best_score = 0.0
+    if not text.strip():
+        return []
+
+    embed = embedder()
+    query_vec = embed.embed_query(text)
+
+    scores: list[tuple[int, float]] = []
     for sid, symptom in seen.items():
-        score = _similarity(text, symptom)
-        if score > best_score:
-            best_score = score
-            best_id = sid
+        sym_vec = embed.embed_query(symptom)
+        dot = sum(a * b for a, b in zip(query_vec, sym_vec))
+        norm_a = sum(a * a for a in query_vec) ** 0.5
+        norm_b = sum(b * b for b in sym_vec) ** 0.5
+        sim = dot / (norm_a * norm_b) if norm_a and norm_b else 0.0
+        scores.append((sid, sim))
 
-    if best_score < 0.5:
-        return None, 0.0
-    return best_id, best_score
+    scores.sort(key=lambda x: -x[1])
+    results = []
+    for sid, sim in scores[:k]:
+        if sim >= config.SYMPTOM_MATCH_THRESHOLD:
+            results.append(
+                {"symptom_id": sid, "symptom": seen[sid], "similarity": round(sim, 4)}
+            )
+    return results
 
 
 # ---------------------------------------------------------------------------
 # get_asset
 # ---------------------------------------------------------------------------
 def get_asset(asset_id: str) -> dict | None:
-    """Look up an asset by id from ``assets.csv``."""
-    assets = _load_assets()
-    for row in assets:
-        if row["asset_id"] == asset_id:
-            return {
-                "asset_id": row["asset_id"],
-                "model": row["model"],
-                "location": row["location"],
-                "operating_hours": int(row["operating_hours"]),
-                "in_service_date": row["in_service_date"],
-            }
-    return None
+    """Look up an asset by id from ``assets.csv``.
 
+    Raises ValueError if the asset_id is unknown.
+    """
+    assets = load_assets()
+    for _, row in assets.iterrows():
+        if str(row["asset_id"]) == asset_id:
+            return {
+                "asset_id": str(row["asset_id"]),
+                "model": str(row["model"]),
+                "location": str(row["location"]),
+                "operating_hours": int(row["operating_hours"]),
+                "in_service_date": str(row["in_service_date"]),
+            }
+    raise ValueError(f"Unknown asset_id '{asset_id}'. Valid ids: GEN-01 … GEN-06")
+
+
+def validate_asset_id(asset_id: str) -> None:
+    """Validate that asset_id exists; raise ValueError otherwise."""
+    get_asset(asset_id)
 
 # ---------------------------------------------------------------------------
 # lookup_fault_table
@@ -123,50 +101,51 @@ def lookup_fault_table(
     symptom_id: int | None = None,
     symptom: str | None = None,
 ) -> list[dict]:
-    """-> [{symptom_id, symptom, step, test_or_inspection, corrective_action, wp, page}]
+    """-> [{symptom_id, symptom, step, test_or_inspection, corrective_action, cause, parts, wp, page}]
 
-    Look up fault-table rows by symptom_id or by symptom text.  When
-    ``symptom`` is given, fuzzy-matches against the symptom column.
+    Look up fault-table rows by symptom_id.  page is an integer.
     """
-    faults = _load_faults()
+    faults = load_faults()
     results: list[dict] = []
 
     if symptom_id is not None:
-        for row in faults:
+        for _, row in faults.iterrows():
             if int(row["symptom_id"]) == symptom_id:
                 results.append(
                     {
                         "symptom_id": int(row["symptom_id"]),
-                        "symptom": row["symptom"],
+                        "symptom": str(row["symptom"]),
                         "step": int(row["step"]),
-                        "test_or_inspection": row["test_or_inspection"],
-                        "corrective_action": row["corrective_action"],
-                        "wp": row["wp"],
-                        "page": row["page"],
+                        "test_or_inspection": str(row["test_or_inspection"]),
+                        "corrective_action": str(row["corrective_action"]),
+                        "cause": str(row.get("cause", "")),
+                        "parts": str(row.get("parts", "")),
+                        "wp": str(row["wp"]),
+                        "page": int(row["page"]),
                     }
                 )
         return results
 
     if symptom is not None:
         seen_ids: set[int] = set()
-        for row in faults:
-            score = _similarity(symptom, row["symptom"])
-            if score >= 0.6:
-                sid = int(row["symptom_id"])
-                if sid not in seen_ids:
-                    seen_ids.add(sid)
+        for _, row in faults.iterrows():
+            sid = int(row["symptom_id"])
+            if sid not in seen_ids:
+                seen_ids.add(sid)
         for sid in sorted(seen_ids):
-            for row in faults:
+            for _, row in faults.iterrows():
                 if int(row["symptom_id"]) == sid:
                     results.append(
                         {
                             "symptom_id": int(row["symptom_id"]),
-                            "symptom": row["symptom"],
+                            "symptom": str(row["symptom"]),
                             "step": int(row["step"]),
-                            "test_or_inspection": row["test_or_inspection"],
-                            "corrective_action": row["corrective_action"],
-                            "wp": row["wp"],
-                            "page": row["page"],
+                            "test_or_inspection": str(row["test_or_inspection"]),
+                            "corrective_action": str(row["corrective_action"]),
+                            "cause": str(row.get("cause", "")),
+                            "parts": str(row.get("parts", "")),
+                            "wp": str(row["wp"]),
+                            "page": int(row["page"]),
                         }
                     )
         return results
@@ -183,48 +162,26 @@ def query_incidents(
     since: str | None = None,
     limit: int = 20,
 ) -> list[dict]:
-    """Query incidents from the SQLite database."""
-    if not INCIDENTS_DB_PATH.exists():
-        # Fall back to CSV if the DB hasn't been built yet
-        if not INCIDENTS_CSV_PATH.exists():
-            return []
-        rows = _read_csv(INCIDENTS_CSV_PATH)
-    else:
-        conn = sqlite3.connect(str(INCIDENTS_DB_PATH))
+    """Query incidents from the SQLite database (read-only via store.connect_incidents)."""
+    conn = connect_incidents()
+    try:
         conn.row_factory = sqlite3.Row
-        try:
-            cur = conn.cursor()
-            sql = "SELECT * FROM incidents WHERE asset_id = ?"
-            params: list[Any] = [asset_id]
-            if symptom_id is not None:
-                sql += " AND symptom_id = ?"
-                params.append(symptom_id)
-            if since is not None:
-                sql += " AND date >= ?"
-                params.append(since)
-            sql += " ORDER BY date DESC LIMIT ?"
-            params.append(limit)
-            cur.execute(sql, params)
-            rows = [dict(r) for r in cur.fetchall()]
-        finally:
-            conn.close()
+        cur = conn.cursor()
+        sql = "SELECT * FROM incidents WHERE asset_id = ?"
+        params: list[Any] = [asset_id]
+        if symptom_id is not None:
+            sql += " AND symptom_id = ?"
+            params.append(symptom_id)
+        if since is not None:
+            sql += " AND date >= ?"
+            params.append(since)
+        sql += " ORDER BY date DESC LIMIT ?"
+        params.append(limit)
+        cur.execute(sql, params)
+        rows = [dict(r) for r in cur.fetchall()]
         return rows
-
-    # CSV fallback path
-    filtered: list[dict] = []
-    since_dt = _parse_date(since) if since else None
-    for row in rows:
-        if row.get("asset_id") != asset_id:
-            continue
-        if symptom_id is not None and int(row.get("symptom_id", -1)) != symptom_id:
-            continue
-        if since_dt is not None:
-            row_dt = _parse_date(row.get("date", ""))
-            if row_dt is None or row_dt < since_dt:
-                continue
-        filtered.append(row)
-    filtered.sort(key=lambda r: r.get("date", ""), reverse=True)
-    return filtered[:limit]
+    finally:
+        conn.close()
 
 
 # ---------------------------------------------------------------------------
@@ -232,37 +189,29 @@ def query_incidents(
 # ---------------------------------------------------------------------------
 def asset_stats(asset_id: str, window_days: int = 365) -> dict:
     """-> {failures_last_window, failures_by_symptom, mtbf_days, mttr_hours,
-           last_intervention, repeat_failure}
+           last_intervention, repeat_failure, open_incidents}
 
     Computes statistics for an asset from incident history.
+    All dates compared against config.AS_OF_DATE for reproducibility.
     """
-    if INCIDENTS_DB_PATH.exists():
-        conn = sqlite3.connect(str(INCIDENTS_DB_PATH))
-        conn.row_factory = sqlite3.Row
-        try:
-            cur = conn.cursor()
-            cur.execute(
-                "SELECT * FROM incidents WHERE asset_id = ? ORDER BY date",
-                (asset_id,),
-            )
-            rows = [dict(r) for r in cur.fetchall()]
-        finally:
-            conn.close()
-    else:
-        if not INCIDENTS_CSV_PATH.exists():
-            return {
-                "failures_last_window": 0,
-                "failures_by_symptom": {},
-                "mtbf_days": 0.0,
-                "mttr_hours": 0.0,
-                "last_intervention": None,
-                "repeat_failure": False,
-            }
-        rows = _read_csv(INCIDENTS_CSV_PATH)
-        rows = [r for r in rows if r.get("asset_id") == asset_id]
+    get_asset(asset_id)
 
-    now = datetime.now()
-    window_start = now - timedelta(days=window_days)
+    conn = connect_incidents()
+    try:
+        conn.row_factory = sqlite3.Row
+        cur = conn.cursor()
+        cur.execute(
+            "SELECT * FROM incidents WHERE asset_id = ? ORDER BY date",
+            (asset_id,),
+        )
+        rows = [dict(r) for r in cur.fetchall()]
+    finally:
+        conn.close()
+
+    import statistics
+
+    as_of = config.AS_OF_DATE
+    window_start = date.fromordinal(as_of.toordinal() - window_days + 1)
 
     parsed: list[dict] = []
     for row in rows:
@@ -279,8 +228,8 @@ def asset_stats(asset_id: str, window_days: int = 365) -> dict:
     failures_by_symptom: dict[str, int] = {}
     for r in in_window:
         if r.get("type", "").lower() == "corrective":
-            sid = r.get("symptom_id", "unknown")
-            failures_by_symptom[str(sid)] = failures_by_symptom.get(str(sid), 0) + 1
+            sid = str(r.get("symptom_id", "unknown"))
+            failures_by_symptom[sid] = failures_by_symptom.get(sid, 0) + 1
 
     corrective_dates = sorted(
         [r["_dt"] for r in parsed if r.get("type", "").lower() == "corrective"]
@@ -307,12 +256,29 @@ def asset_stats(asset_id: str, window_days: int = 365) -> dict:
     else:
         last_intervention = None
 
+    # repeat_failure uses REPEAT_FAILURE_DAYS, same symptom
+    repeat_window_start = date.fromordinal(
+        as_of.toordinal() - config.REPEAT_FAILURE_DAYS + 1
+    )
     symptom_counts: dict[str, int] = {}
-    for r in in_window:
-        if r.get("type", "").lower() == "corrective":
+    for r in parsed:
+        if r.get("type", "").lower() == "corrective" and r["_dt"] >= repeat_window_start:
             sid = str(r.get("symptom_id", "unknown"))
             symptom_counts[sid] = symptom_counts.get(sid, 0) + 1
     repeat_failure = any(c >= 2 for c in symptom_counts.values())
+
+    # open_incidents: unresolved records of any date
+    open_incidents = [
+        {
+            "date": r.get("date"),
+            "symptom": r.get("symptom_text"),
+            "cause": r.get("cause"),
+            "action": r.get("action"),
+            "wo_id": r.get("wo_id"),
+        }
+        for r in parsed
+        if r.get("resolved") in (0, "0", False)
+    ]
 
     return {
         "failures_last_window": failures_last_window,
@@ -321,6 +287,7 @@ def asset_stats(asset_id: str, window_days: int = 365) -> dict:
         "mttr_hours": round(mttr_hours, 2),
         "last_intervention": last_intervention,
         "repeat_failure": repeat_failure,
+        "open_incidents": open_incidents,
     }
 
 
@@ -330,19 +297,35 @@ def asset_stats(asset_id: str, window_days: int = 365) -> dict:
 def check_parts(parts: list[str]) -> list[dict]:
     """-> [{item, in_stock, quantity, lead_time_days}]
 
-    Looks up each part name in ``inventory.csv`` (case-insensitive,
-    substring match on item name).
+    Looks up each part name in ``inventory.csv``.
+    Exact match first, then substring match. in_stock = quantity > 0.
     """
-    inventory = _load_inventory()
+    inventory = load_inventory()
     results: list[dict] = []
     for part in parts:
         matched = False
-        for row in inventory:
-            if part.lower() in row["item"].lower():
+        # Exact match first
+        for _, row in inventory.iterrows():
+            if str(row["item"]).lower() == part.lower():
                 results.append(
                     {
-                        "item": row["item"],
-                        "in_stock": row["in_stock"].lower() == "yes",
+                        "item": str(row["item"]),
+                        "in_stock": int(row["quantity"]) > 0,
+                        "quantity": int(row["quantity"]),
+                        "lead_time_days": int(row["lead_time_days"]),
+                    }
+                )
+                matched = True
+                break
+        if matched:
+            continue
+        # Substring match fallback
+        for _, row in inventory.iterrows():
+            if part.lower() in str(row["item"]).lower():
+                results.append(
+                    {
+                        "item": str(row["item"]),
+                        "in_stock": int(row["quantity"]) > 0,
                         "quantity": int(row["quantity"]),
                         "lead_time_days": int(row["lead_time_days"]),
                     }

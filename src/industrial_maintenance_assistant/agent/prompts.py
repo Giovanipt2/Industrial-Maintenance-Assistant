@@ -62,10 +62,14 @@ INPUTS:
 - symptom: {symptom}
 - hypotheses: {hypotheses}
 - plan_steps: {plan_steps}
+- supervisor_comment: {supervisor_comment}
 
 The plan_steps above are ALREADY built from the fault table (lookup_fault_table) with
 correct WP, page, parts, cause, and test_or_inspection for each step of the symptom.
 Do NOT invent new WP, page, or parts values.
+
+If supervisor_comment is non-empty, the previous plan was rejected for that reason;
+revise the plan accordingly.
 
 YOUR TASK: Review, order, and prioritize these steps. You may:
 - Reorder steps if a different sequence makes sense

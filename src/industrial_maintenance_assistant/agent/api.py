@@ -27,19 +27,21 @@ def get_graph():
 
 
 def _serializable_update(update: dict) -> dict:
-    """Filtre les BaseMessage et autres objets non sérialisables JSON d'un update."""
+    """Filter out BaseMessage and other non-JSON-serialisable objects from an update."""
     clean = {}
     for key, value in update.items():
         if isinstance(value, BaseMessage):
-            continue  # Skip LangChain message objects
+            continue
         if isinstance(value, list):
             clean[key] = [
-                item if not isinstance(item, BaseMessage) else {"type": item.type, "content": item.content}
+                item if not isinstance(item, BaseMessage)
+                else {"type": item.type, "content": item.content}
                 for item in value
             ]
         elif isinstance(value, dict):
             clean[key] = {
-                k: v if not isinstance(v, BaseMessage) else {"type": v.type, "content": v.content}
+                k: v if not isinstance(v, BaseMessage)
+                else {"type": v.type, "content": v.content}
                 for k, v in value.items()
             }
         else:
@@ -57,7 +59,7 @@ def start_run(message: str, thread_id: str) -> Iterator[dict]:
     }
     config = {
         "configurable": {"thread_id": thread_id},
-        "recursion_limit": 50,  # Écart: recursion_limit
+        "recursion_limit": 50,
     }
 
     for event in graph.stream(state, config=config, stream_mode="updates"):
@@ -70,7 +72,6 @@ def start_run(message: str, thread_id: str) -> Iterator[dict]:
                     "interrupt_value": update[0].value if update else {},
                 }
                 return
-            # Écart: filtrer les BaseMessage non sérialisables JSON
             yield {
                 "node": node_name,
                 "update": _serializable_update(update),
@@ -110,7 +111,7 @@ def resume_run(thread_id: str, decision: dict) -> Iterator[dict]:
 def get_result(thread_id: str) -> dict[str, Any]:
     """Get the final result for a thread.
 
-    Uses state.next to determine if the run is waiting for approval or completed.
+    Uses state.next to return "waiting_approval" when paused for human input.
     """
     graph = get_graph()
     config = {"configurable": {"thread_id": thread_id}}
@@ -120,13 +121,10 @@ def get_result(thread_id: str) -> dict[str, Any]:
         return {"status": "not_found"}
 
     v = state.values
-    # Écart: utiliser state.next pour renvoyer "waiting_approval" si en attente
     next_node = state.next
-    if next_node == "human_approval" or v.get("approval") is None and v.get("work_order_id") is None:
-        if not v.get("final_answer"):
-            status = "waiting_approval"
-        else:
-            status = "completed"
+
+    if next_node == "human_approval" and not v.get("final_answer"):
+        status = "waiting_approval"
     else:
         status = "completed"
 
