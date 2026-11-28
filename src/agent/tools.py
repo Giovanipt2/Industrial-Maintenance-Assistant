@@ -8,11 +8,11 @@ from __future__ import annotations
 
 from langchain_core.tools import tool
 
-from industrial_maintenance_assistant.data_tools.tools import (
+from data_tools.tools import (
     match_symptom, get_asset, lookup_fault_table,
     query_incidents, asset_stats, check_parts
 )
-from industrial_maintenance_assistant.knowledge.search import search_manual
+from knowledge.search import search_manual
 
 
 @tool

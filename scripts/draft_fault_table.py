@@ -9,8 +9,8 @@ import csv
 import re
 from collections import Counter
 
-from industrial_maintenance_assistant import config
-from industrial_maintenance_assistant.knowledge.pdf_reader import PageText, read_manual
+import config
+from knowledge.pdf_reader import PageText, read_manual
 
 DRAFT_CSV = config.PROCESSED_DIR / "faults_draft.csv"
 INDEX_WP = "0008"

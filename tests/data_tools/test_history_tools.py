@@ -9,8 +9,8 @@ from datetime import timedelta
 import pandas as pd
 import pytest
 
-from industrial_maintenance_assistant import config
-from industrial_maintenance_assistant.data_tools.tools import asset_stats, query_incidents
+import config
+from data_tools.tools import asset_stats, query_incidents
 
 AS_OF = config.AS_OF_DATE
 

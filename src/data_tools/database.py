@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from industrial_maintenance_assistant import config
+import config
 
 INCIDENT_COLUMNS = [
     "incident_id",

@@ -12,8 +12,8 @@ from pathlib import Path
 
 import pandas as pd
 
-from industrial_maintenance_assistant import config
-from industrial_maintenance_assistant.knowledge.pdf_reader import PageText, wp_titles
+import config
+from knowledge.pdf_reader import PageText, wp_titles
 
 MIN_WORDS = 250
 MAX_WORDS = 600

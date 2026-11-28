@@ -12,7 +12,7 @@ import asyncio
 from typing import Any, Iterator
 
 from langchain_core.messages import HumanMessage
-from industrial_maintenance_assistant.agent.graph import compile_graph
+from agent.graph import compile_graph
 
 _compiled_graph = None
 

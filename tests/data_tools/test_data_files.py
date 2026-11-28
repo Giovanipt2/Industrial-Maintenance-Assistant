@@ -5,7 +5,7 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from industrial_maintenance_assistant import config
+import config
 
 FAULT_COLUMNS = [
     "symptom_id",

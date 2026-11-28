@@ -9,9 +9,9 @@ import aiosqlite
 from langgraph.graph import StateGraph, END
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 
-from industrial_maintenance_assistant.config import CHECKPOINT_DB
-from industrial_maintenance_assistant.agent.state import AgentState
-from industrial_maintenance_assistant.agent import nodes
+from config import CHECKPOINT_DB
+from agent.state import AgentState
+from agent import nodes
 
 
 async def build_graph() -> StateGraph:

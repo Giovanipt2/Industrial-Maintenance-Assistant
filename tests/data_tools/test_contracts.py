@@ -10,7 +10,7 @@ import re
 
 import pytest
 
-from industrial_maintenance_assistant.data_tools.tools import (
+from data_tools.tools import (
     asset_stats,
     check_parts,
     get_asset,
@@ -18,7 +18,7 @@ from industrial_maintenance_assistant.data_tools.tools import (
     match_symptom,
     query_incidents,
 )
-from industrial_maintenance_assistant.knowledge.search import render_page, search_manual
+from knowledge.search import render_page, search_manual
 
 # Exact types (not isinstance) so that bool is not accepted as int and numpy scalars,
 # which subclass float, are rejected.

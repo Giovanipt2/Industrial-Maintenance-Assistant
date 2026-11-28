@@ -4,7 +4,7 @@ import urllib.request
 
 import pytest
 
-from industrial_maintenance_assistant.config import INDEX_DIR, OLLAMA_BASE_URL
+from config import INDEX_DIR, OLLAMA_BASE_URL
 
 OLLAMA_TIMEOUT_S = 2
 

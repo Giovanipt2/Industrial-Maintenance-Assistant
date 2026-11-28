@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from industrial_maintenance_assistant import config
+import config
 
 DB_BUILD_COMMAND = "uv run python scripts/generate_incidents.py"
 

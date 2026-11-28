@@ -17,13 +17,13 @@ from langchain_ollama import ChatOllama
 from langgraph.types import interrupt
 from langgraph.prebuilt import ToolNode
 
-from industrial_maintenance_assistant.config import (
+from config import (
     LLM_MODEL, MAX_TOOL_CALLS, MAX_REVISIONS, OLLAMA_BASE_URL, WORK_ORDERS_DIR,
     LANGSMITH_API_KEY, LANGSMITH_PROJECT
 )
-from industrial_maintenance_assistant.agent.state import AgentState
-from industrial_maintenance_assistant.agent.tools import get_tools
-from industrial_maintenance_assistant.agent.prompts import (
+from agent.state import AgentState
+from agent.tools import get_tools
+from agent.prompts import (
     INTAKE_PROMPT, DIAGNOSE_PROMPT, PLANNER_PROMPT_TEMPLATE, RESPOND_PROMPT
 )
 
@@ -50,7 +50,7 @@ async def intake(state: AgentState) -> AgentState:
     request = state.get("request", "")
     symptoms_text = state.get("symptom", request)
     
-    from industrial_maintenance_assistant.data_tools.tools import match_symptom, get_asset
+    from data_tools.tools import match_symptom, get_asset
     candidates = match_symptom(symptoms_text, k=3)  # Top-3 candidates
     
     # If no candidates, handoff to expert
@@ -199,7 +199,7 @@ async def executor(state: AgentState) -> AgentState:
         return state
 
     step = plan[step_idx]
-    from industrial_maintenance_assistant.data_tools.tools import check_parts, asset_stats
+    from data_tools.tools import check_parts, asset_stats
     parts = step.get("parts", [])
     step["parts_status"] = check_parts(parts) if parts else []
     step["all_parts_in_stock"] = all(p.get("in_stock") for p in step.get("parts_status", []))

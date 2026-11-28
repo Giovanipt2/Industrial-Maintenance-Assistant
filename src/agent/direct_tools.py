@@ -9,7 +9,7 @@ from __future__ import annotations
 from typing import Any
 from langchain_core.tools import tool
 
-from src.data_tools.tools import (
+from data_tools.tools import (
     match_symptom, get_asset, check_parts,
     lookup_fault_table, query_incidents, asset_stats,
 )
