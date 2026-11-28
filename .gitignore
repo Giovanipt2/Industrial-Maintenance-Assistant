@@ -19,3 +19,7 @@ work_orders/*.md
 
 # Environment
 .env
+
+# Generated aggregate files
+src/all.txt
+src/all.py
