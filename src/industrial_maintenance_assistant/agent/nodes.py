@@ -7,6 +7,7 @@ intake → diagnose_agent → diagnose_tools → planner → executor → valida
 
 from __future__ import annotations
 
+import asyncio
 import json
 import re
 import uuid
@@ -18,8 +19,9 @@ from langchain_ollama import ChatOllama
 from langgraph.types import interrupt
 
 from industrial_maintenance_assistant.config import (
-    LLM_MODEL, MAX_TOOL_CALLS, MAX_REVISIONS, OLLAMA_BASE_URL,
-    WORK_ORDERS_DIR, SYMPTOM_MATCH_THRESHOLD, SYMPTOM_CANDIDATES
+    LLM_MODEL, MAX_TOOL_CALLS, MAX_REVISIONS, RECURSION_LIMIT, OLLAMA_BASE_URL,
+    WORK_ORDERS_DIR, SYMPTOM_MATCH_THRESHOLD, SYMPTOM_CANDIDATES,
+    OLLAMA_NUM_CTX, OLLAMA_TEMPERATURE
 )
 from industrial_maintenance_assistant.agent.state import AgentState
 from industrial_maintenance_assistant.agent.tools import get_tools
@@ -28,57 +30,50 @@ from industrial_maintenance_assistant.agent.prompts import (
     PLANNER_PROMPT, RESPOND_PROMPT
 )
 
-llm = ChatOllama(base_url=OLLAMA_BASE_URL, model=LLM_MODEL, temperature=0.1)
-WORK_ORDERS_DIR.mkdir(parents=True, exist_ok=True)
+_llm = None
+
+
+def get_llm():
+    """Lazy LLM instantiation to avoid side effects at import time."""
+    global _llm
+    if _llm is None:
+        _llm = ChatOllama(
+            base_url=OLLAMA_BASE_URL,
+            model=LLM_MODEL,
+            temperature=OLLAMA_TEMPERATURE,
+            num_ctx=OLLAMA_NUM_CTX,
+        )
+    return _llm
+
 
 # Fault table reference for validation (écart 6: vérifier que (wp, page) existe)
-try:
-    from data_tools.tools import load_faults
-    _FAULTS_DF = load_faults()
-    _VALID_WP_PAGE = set(zip(_FAULTS_DF["wp"].astype(str), _FAULTS_DF["page"].astype(int)))
-except Exception:
-    _VALID_WP_PAGE = set()
+_FAULTS_DF = None
+_VALID_WP_PAGE = None
 
 
-def _parse_json(text: str) -> dict[str, Any]:
-    """Parse LLM output as JSON, handling code blocks and Qwen3 ###### blocks."""
-    text = text.strip()
+def _get_valid_wp_page():
+    """Lazy load of fault table reference."""
+    global _FAULTS_DF, _VALID_WP_PAGE
+    if _VALID_WP_PAGE is None:
+        try:
+            from data_tools.tools import load_faults
+            _FAULTS_DF = load_faults()
+            _VALID_WP_PAGE = set(zip(_FAULTS_DF["wp"].astype(str), _FAULTS_DF["page"].astype(int)))
+        except Exception:
+            _VALID_WP_PAGE = set()
+    return _VALID_WP_PAGE
 
-    # Remove Qwen3 ###### ... ###### blocks
-    text = re.sub(r"######.*?######", "", text, flags=re.DOTALL)
 
-    # Extract JSON from markdown code blocks
-    if "```json" in text:
-        text = text.split("```json")[1].split("```")[0]
-    elif "```" in text:
-        parts = text.split("```")
-        for part in parts:
-            part = part.strip()
-            if part.startswith("{") or part.startswith("["):
-                text = part
-                break
+def _serialize_tool_result(result: Any) -> str:
+    """Sérialise un résultat d'outil en JSON pour éviter les repr Python."""
+    return json.dumps(result, default=str, ensure_ascii=False)
 
-    # Find first { or [ and last } or ]
-    start = text.find("{")
-    start_list = text.find("[")
-    if start == -1 and start_list == -1:
-        raise ValueError(f"No JSON object or array found in: {text[:100]}")
-    if start == -1:
-        start = start_list
-    elif start_list != -1 and start_list < start:
-        start = start_list
 
-    end = text.rfind("}")
-    end_list = text.rfind("]")
-    if end == -1 and end_list == -1:
-        raise ValueError(f"No closing brace/bracket found in: {text[:100]}")
-    if end == -1:
-        end = end_list
-    elif end_list != -1 and end_list > end:
-        end = end_list
-
-    text = text[start:end + 1]
-    return json.loads(text)
+def _truncate_text(text: str, max_chars: int = 2000) -> str:
+    """Tronque un texte pour éviter de saturer le contexte Ollama."""
+    if len(text) <= max_chars:
+        return text
+    return text[:max_chars] + f"... [truncated, {len(text) - max_chars} more chars]"
 
 # ---------------------------------------------------------------------------
 # Node 1: intake
@@ -108,7 +103,7 @@ async def intake(state: AgentState) -> AgentState:
         f"- symptom_id {c['symptom_id']}: {c['symptom']} (similarity: {c['similarity']})"
         for c in candidates
     )
-    response = await llm.ainvoke([
+    response = await get_llm().ainvoke([
         SystemMessage(content=INTAKE_WITH_CANDIDATES_PROMPT.format(
             candidates=candidates_str,
             symptom=request
@@ -179,7 +174,7 @@ async def diagnose_agent(state: AgentState) -> AgentState:
         state["_next"] = "handoff_to_expert"
         return state
 
-    llm_with_tools = llm.bind_tools(get_tools())
+    llm_with_tools = get_llm().bind_tools(get_tools())
     response = await llm_with_tools.ainvoke([
         SystemMessage(content=DIAGNOSE_PROMPT.format(
             asset_id=asset_id,
@@ -208,7 +203,7 @@ async def diagnose_agent(state: AgentState) -> AgentState:
             parsed = _parse_json(response.content)
         except Exception:
             # One retry with the parser error
-            retry_response = await llm_with_tools.ainvoke([
+            retry_response = await get_llm().ainvoke([
                 SystemMessage(content=DIAGNOSE_PROMPT.format(
                     asset_id=asset_id,
                     equipment=equipment,
@@ -260,10 +255,15 @@ async def diagnose_tools(state: AgentState) -> AgentState:
             ))
             continue
         try:
-            result = tool.invoke(tc.get("args", {}))
+            # Appel asynchrone pour ne pas bloquer la boucle asyncio
+            result = await tool.ainvoke(tc.get("args", {}))
+            # Écart 10: Sérialisation JSON au lieu de str(result)
+            content = _serialize_tool_result(result)
+            # Tronquer pour éviter de saturer le contexte Ollama
+            content = _truncate_text(content, max_chars=3000)
             results.append(ToolMessage(
                 tool_call_id=tc["id"],
-                content=str(result)
+                content=content
             ))
 
             # Écart 2: Fill evidence from tool results
@@ -341,7 +341,6 @@ async def planner(state: AgentState) -> AgentState:
         state["revision_count"] = 0
 
     # Écart 8: Build steps from lookup_fault_table in CODE, LLM only orders/prioritizes
-    # The planner should NOT invent wp, page, parts — those come from the fault table
     plan_steps = []
     if symptom_id is not None:
         from data_tools.tools import lookup_fault_table
@@ -367,7 +366,7 @@ async def planner(state: AgentState) -> AgentState:
         plan_steps=plan_steps,
     )
 
-    response = await llm.ainvoke([
+    response = await get_llm().ainvoke([
         SystemMessage(content=prompt),
     ])
     try:
@@ -384,7 +383,6 @@ async def planner(state: AgentState) -> AgentState:
     # Merge: use LLM's ordering but keep code-built wp/page/parts from fault table
     final_plan = []
     for i, step in enumerate(llm_plan, 1):
-        # Find matching code-built step by step number or action
         matched = None
         for cs in plan_steps:
             if cs.get("step") == step.get("step") or cs.get("action") == step.get("action"):
@@ -457,13 +455,14 @@ async def validate(state: AgentState) -> AgentState:
     if not plan:
         errors.append("Plan vide: aucune étape définie")
 
+    valid_wp_page = _get_valid_wp_page()
     for i, step in enumerate(plan):
         # Écart 6: Vérifier que le couple (wp, page) existe dans faults.csv
         wp = step.get("wp", "")
         page = step.get("page", 0)
         if not wp:
             errors.append(f"Step {i+1}: missing WP")
-        elif (str(wp), int(page)) not in _VALID_WP_PAGE:
+        elif (str(wp), int(page)) not in valid_wp_page:
             errors.append(f"Step {i+1}: invalid (wp={wp}, page={page}) not in faults.csv")
         if not page:
             errors.append(f"Step {i+1}: missing page")
@@ -492,6 +491,47 @@ async def validate(state: AgentState) -> AgentState:
     else:
         state["_next"] = "human_approval"
     return state
+
+def _parse_json(text: str) -> dict[str, Any]:
+    """Parse LLM output as JSON, handling code blocks and Qwen3 ###### blocks."""
+    text = text.strip()
+
+    # Remove Qwen3 ###### ... ###### blocks
+    text = re.sub(r"######.*?######", "", text, flags=re.DOTALL)
+
+    # Extract JSON from markdown code blocks
+    if "```json" in text:
+        text = text.split("```json")[1].split("```")[0]
+    elif "```" in text:
+        parts = text.split("```")
+        for part in parts:
+            part = part.strip()
+            if part.startswith("{") or part.startswith("["):
+                text = part
+                break
+
+    # Find first { or [ and last } or ]
+    start = text.find("{")
+    start_list = text.find("[")
+    if start == -1 and start_list == -1:
+        raise ValueError(f"No JSON object or array found in: {text[:100]}")
+    if start == -1:
+        start = start_list
+    elif start_list != -1 and start_list < start:
+        start = start_list
+
+    end = text.rfind("}")
+    end_list = text.rfind("]")
+    if end == -1 and end_list == -1:
+        raise ValueError(f"No closing brace/bracket found in: {text[:100]}")
+    if end == -1:
+        end = end_list
+    elif end_list != -1 and end_list > end:
+        end = end_list
+
+    text = text[start:end + 1]
+    return json.loads(text)
+
 
 # ---------------------------------------------------------------------------
 # Node 7: human_approval
@@ -537,6 +577,7 @@ async def create_work_order(state: AgentState) -> AgentState:
         return state
 
     # Écart 10: WO-0001… séquentiel depuis le max existant
+    WORK_ORDERS_DIR.mkdir(parents=True, exist_ok=True)
     existing_wos = []
     if WORK_ORDERS_DIR.exists():
         for f in WORK_ORDERS_DIR.glob("WO-*.md"):
@@ -566,7 +607,6 @@ async def create_work_order(state: AgentState) -> AgentState:
 # ---------------------------------------------------------------------------
 async def handoff_to_expert(state: AgentState) -> AgentState:
     # Écart 7: Chaque nœud définit sa propre raison
-    # La raison est déjà set par le nœud qui a décidé le handoff
     if not state.get("escalation_reason"):
         state["escalation_reason"] = "No sufficient evidence found"
     state["_next"] = "respond"
@@ -577,7 +617,7 @@ async def handoff_to_expert(state: AgentState) -> AgentState:
 # Node 10: respond
 # ---------------------------------------------------------------------------
 async def respond(state: AgentState) -> AgentState:
-    response = await llm.ainvoke([
+    response = await get_llm().ainvoke([
         SystemMessage(content=RESPOND_PROMPT.format(
             asset_id=state.get("asset_id") or "unknown",
             symptom=state.get("symptom") or "unknown",

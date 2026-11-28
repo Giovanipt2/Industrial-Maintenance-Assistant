@@ -1,15 +1,15 @@
 """LangGraph StateGraph for the agent (Person 3).
 
-Wires all 10 nodes with conditional edges, async checkpointer.
+Wires all 10 nodes with conditional edges, sync SQLite checkpointer.
 """
 
 from __future__ import annotations
 
-import aiosqlite
+import sqlite3
 from langgraph.graph import StateGraph, END
-from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
+from langgraph.checkpoint.sqlite import SqliteSaver
 
-from industrial_maintenance_assistant.config import CHECKPOINT_DB
+from industrial_maintenance_assistant.config import CHECKPOINT_DB, RECURSION_LIMIT
 from industrial_maintenance_assistant.agent.state import AgentState
 from industrial_maintenance_assistant.agent import nodes
 
@@ -68,10 +68,15 @@ def build_graph() -> StateGraph:
     return builder
 
 
-async def compile_graph():
-    """Compile the graph with async SQLite checkpointer."""
+def compile_graph():
+    """Compile the graph with sync SQLite checkpointer.
+
+    Returns (compiled_graph, checkpointer) so the caller can manage the
+    checkpointer lifecycle (close the sqlite connection when done).
+    """
     builder = build_graph()
     CHECKPOINT_DB.parent.mkdir(parents=True, exist_ok=True)
-    conn = await aiosqlite.connect(str(CHECKPOINT_DB))
-    checkpointer = AsyncSqliteSaver(conn)
-    return builder.compile(checkpointer=checkpointer)
+    conn = sqlite3.connect(str(CHECKPOINT_DB))
+    checkpointer = SqliteSaver(conn)
+    compiled = builder.compile(checkpointer=checkpointer)
+    return compiled, checkpointer
