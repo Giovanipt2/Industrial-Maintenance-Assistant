@@ -38,7 +38,7 @@ CHECKPOINT_DB = RUNTIME_DIR / "checkpoints.db"
 WORK_ORDERS_DIR = PROJECT_ROOT / "work_orders"
 
 OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
-LLM_MODEL = os.getenv("LLM_MODEL", "qwen2.5:7b")
+LLM_MODEL = os.getenv("LLM_MODEL", "qwen3.5:4b")
 EMBED_MODEL = os.getenv("EMBED_MODEL", "nomic-embed-text")
 # nomic-embed-text expects a task prefix: documents and queries are embedded differently.
 EMBED_DOCUMENT_PREFIX = "search_document: "
