@@ -417,55 +417,21 @@ def planner(state: AgentState) -> dict[str, Any]:
     ordered = [by_step[i] for i in dict.fromkeys(hyp_steps) if i in by_step]
     ordered += [s for s in plan_steps if s not in ordered]
 
-    prompt = PLANNER_PROMPT.format(
-        asset_id=asset_id,
-        equipment=equipment,
-        symptom=symptom,
-        hypotheses=hypotheses if hypotheses else "[]",
-        plan_steps=ordered,
-        supervisor_comment=supervisor_comment,
-    )
-
-    try:
-        parsed = get_llm().with_structured_output(PlanOutput).invoke([
-            SystemMessage(content=prompt),
-        ])
-    except Exception:
-        parsed = PlanOutput(plan=ordered)
-
-    llm_plan = parsed.plan if parsed.plan else ordered
-
-    # LLM returns order of original step numbers; map back to full step data
+    # Final plan: order determined in code (no LLM reordering)
     final_plan = []
-    step_numbers = [s.get("step") for s in llm_plan if isinstance(s, dict) and s.get("step") is not None]
     seen = set()
-    for sn in step_numbers:
-        if sn in by_step and sn not in seen:
-            s = by_step[sn]
-            final_plan.append({
-                "step": len(final_plan) + 1,
-                "action": s.get("action", ""),
-                "wp": s.get("wp", ""),
-                "page": s.get("page", 0),
-                "parts": s.get("parts", []),
-                "cause": s.get("cause", ""),
-                "test_or_inspection": s.get("test_or_inspection", ""),
-                "safety_warnings": [],
-            })
-            seen.add(sn)
-    # Append any steps not mentioned by LLM
-    for s in plan_steps:
-        if s["step"] not in seen:
-            final_plan.append({
-                "step": len(final_plan) + 1,
-                "action": s.get("action", ""),
-                "wp": s.get("wp", ""),
-                "page": s.get("page", 0),
-                "parts": s.get("parts", []),
-                "cause": s.get("cause", ""),
-                "test_or_inspection": s.get("test_or_inspection", ""),
-                "safety_warnings": [],
-            })
+    for s in ordered:
+        final_plan.append({
+            "step": len(final_plan) + 1,
+            "action": s.get("action", ""),
+            "wp": s.get("wp", ""),
+            "page": s.get("page", 0),
+            "parts": s.get("parts", []),
+            "cause": s.get("cause", ""),
+            "test_or_inspection": s.get("test_or_inspection", ""),
+            "safety_warnings": [],
+        })
+        seen.add(s["step"])
 
     return {
         "plan": final_plan,
@@ -504,6 +470,7 @@ def executor(state: AgentState) -> dict[str, Any]:
     return {
         "plan": new_plan,
         "current_step": step_idx + 1,
+        "estimated_mttr_h": mttr,
     }
 
 
@@ -517,7 +484,23 @@ def validate(state: AgentState) -> dict[str, Any]:
     if not plan:
         errors.append("Empty plan: no steps defined")
 
+    # Enrich steps with parts_status and MTTR (same as executor) so edited plans pass
+    from data_tools.tools import check_parts, asset_stats
+    new_plan = []
     for i, step in enumerate(plan):
+        new_step = dict(step)
+        parts = step.get("parts", [])
+        new_step["parts_status"] = check_parts(parts) if parts else []
+        new_step["all_parts_in_stock"] = all(p.get("in_stock") for p in new_step["parts_status"])
+        new_plan.append(new_step)
+
+    mttr = None
+    if state.get("asset_id"):
+        mttr = asset_stats(state["asset_id"]).get("mttr_hours") or 0
+    for s in new_plan:
+        s["estimated_mttr_h"] = mttr
+
+    for i, step in enumerate(new_plan):
         wp = step.get("wp", "")
         page = step.get("page", 0)
         if not wp:
@@ -539,6 +522,8 @@ def validate(state: AgentState) -> dict[str, Any]:
     return {
         "validation_errors": errors,
         "revision_count": rv + (1 if errors else 0),
+        "plan": new_plan,
+        "estimated_mttr_h": mttr,
     }
 
 # ---------------------------------------------------------------------------
@@ -732,6 +717,8 @@ def route_validate(state: AgentState) -> str:
 
 
 def route_approval(state: AgentState) -> str:
+    if state.get("escalation_reason"):
+        return "handoff_to_expert"
     return {
         "approve": "create_work_order",
         "edit": "validate",
