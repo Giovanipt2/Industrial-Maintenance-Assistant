@@ -9,6 +9,7 @@ All dates are compared against config.AS_OF_DATE so results are reproducible.
 
 from __future__ import annotations
 
+import re
 import sqlite3
 from datetime import date, datetime
 from functools import lru_cache

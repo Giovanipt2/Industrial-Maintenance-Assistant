@@ -14,6 +14,7 @@ from langchain_core.messages import HumanMessage, BaseMessage
 from langgraph.types import Command
 
 from industrial_maintenance_assistant.agent.graph import compile_graph
+from industrial_maintenance_assistant.config import RECURSION_LIMIT
 
 _compiled_graph = None
 _checkpointer = None

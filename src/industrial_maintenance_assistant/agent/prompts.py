@@ -23,7 +23,7 @@ Choose ONE symptom_id that best matches from the candidates above, or respond wi
 Candidates are ranked by similarity; prefer the higher rank unless the description contradicts it.
 Answer null if no candidate describes the problem.
 
-Respond with JSON: {"symptom_id": 11} or {"symptom_id": null}
+Respond with JSON: {{"symptom_id": 11}} or {{"symptom_id": null}}
 """
 
 DIAGNOSE_PROMPT = """You are the diagnosis agent for an industrial maintenance assistant.
