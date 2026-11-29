@@ -69,6 +69,15 @@ def _parse_date(value: str | None) -> datetime | None:
     return None
 
 
+def _parse_page(v: Any) -> int:
+    """Extract first integer from a page value that may be '9-4' or '9'."""
+    if v is None:
+        return 0
+    s = str(v).strip()
+    m = re.search(r"\d+", s)
+    return int(m.group()) if m else 0
+
+
 def _split_parts(v: Any) -> list[str]:
     """Split a parts string like 'a; b; c' into a list, ignoring empties."""
     if v is None:
@@ -200,7 +209,7 @@ def lookup_fault_table(
                         "test_or_inspection": row["test_or_inspection"],
                         "corrective_action": row["corrective_action"],
                         "wp": row["wp"],
-                        "page": int(row["page"]),
+                        "page": _parse_page(row.get("page", 0)),
                         "parts": _split_parts(row.get("parts", "")),
                     }
                 )
@@ -225,7 +234,7 @@ def lookup_fault_table(
                             "test_or_inspection": row["test_or_inspection"],
                             "corrective_action": row["corrective_action"],
                             "wp": row["wp"],
-                            "page": int(row["page"]),
+                            "page": _parse_page(row.get("page", 0)),
                             "parts": _split_parts(row.get("parts", "")),
                         }
                     )
@@ -392,6 +401,19 @@ def asset_stats(asset_id: str, window_days: int = 365) -> dict:
             symptom_counts[sid] = symptom_counts.get(sid, 0) + 1
     repeat_failure = any(c >= 2 for c in symptom_counts.values())
 
+    # open_incidents: unresolved records for this asset
+    open_incidents = [
+        {
+            "date": r.get("date"),
+            "symptom": r.get("symptom_text"),
+            "cause": r.get("cause"),
+            "action": r.get("action"),
+            "wo_id": r.get("wo_id"),
+        }
+        for r in parsed
+        if str(r.get("resolved", "")).lower() not in ("yes", "true", "1")
+    ]
+
     return {
         "failures_last_window": failures_last_window,
         "failures_by_symptom": failures_by_symptom,
@@ -399,6 +421,7 @@ def asset_stats(asset_id: str, window_days: int = 365) -> dict:
         "mttr_hours": round(mttr_hours, 2),
         "last_intervention": last_intervention,
         "repeat_failure": repeat_failure,
+        "open_incidents": open_incidents,
     }
 
 
