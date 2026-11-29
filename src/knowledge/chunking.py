@@ -108,11 +108,10 @@ def _troubleshooting_chunks(
         first = steps.iloc[0]
         lines = [
             header(TROUBLESHOOTING_WP, title),
-            f"Symptom {symptom_id} ({first['system']}): {first['symptom']}",
+            f"Symptom {symptom_id} ({first.get('system', first['symptom'])}): {first['symptom']}",
         ]
         lines += [
-            f"Step {s['step']}. {s['test_or_inspection']} Corrective action: "
-            f"{s['corrective_action']} Cause: {s['cause']}."
+            f"Step {s['step']}. {s['test_or_inspection']} Corrective action: {s.get('corrective_action', '')} Cause: {s.get('cause', 'unknown')}."
             for _, s in steps.sort_values("step").iterrows()
         ]
         chunks.append(
@@ -121,7 +120,7 @@ def _troubleshooting_chunks(
                 text="\n".join(lines),
                 wp=TROUBLESHOOTING_WP,
                 wp_title=title,
-                page=int(first["page"]),
+                page=int(re.search(r"\d+", str(first["page"])).group()),
                 pages=symptom_pages[int(symptom_id)],
                 chunk_type=_WP_TYPES[TROUBLESHOOTING_WP],
             )
