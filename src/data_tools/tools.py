@@ -15,6 +15,7 @@ import sqlite3
 import statistics
 from datetime import datetime, timedelta
 from pathlib import Path
+from functools import lru_cache
 from typing import Any
 
 # ---------------------------------------------------------------------------

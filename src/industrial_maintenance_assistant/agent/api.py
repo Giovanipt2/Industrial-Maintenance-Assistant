@@ -128,7 +128,7 @@ def get_result(thread_id: str) -> dict[str, Any]:
     if isinstance(next_node, (tuple, list)):
         next_node = next_node[0] if next_node else None
 
-    if state.get("escalation_reason"):
+    if v.get("escalation_reason"):
         status = "escalated"
     elif next_node == "human_approval" and not v.get("final_answer"):
         status = "waiting_approval"
