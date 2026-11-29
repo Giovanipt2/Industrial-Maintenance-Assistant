@@ -132,10 +132,17 @@ def rank_symptoms(text: str) -> list[dict]:
 # get_asset
 # ---------------------------------------------------------------------------
 def get_asset(asset_id: str) -> dict | None:
-    """Look up an asset by id from ``assets.csv``."""
+    """Look up an asset by id from ``assets.csv``.
+
+    Accepts loose ids like "gen3", "third generator", "GEN-03", "3".
+    Returns None if unknown.
+    """
     assets = _load_assets()
+    needle = asset_id.strip().lower()
+
+    # Exact match first (GEN-03, gen3)
     for row in assets:
-        if row["asset_id"] == asset_id:
+        if str(row["asset_id"]).lower() == needle:
             return {
                 "asset_id": row["asset_id"],
                 "model": row["model"],
@@ -143,6 +150,20 @@ def get_asset(asset_id: str) -> dict | None:
                 "operating_hours": int(row["operating_hours"]),
                 "in_service_date": row["in_service_date"],
             }
+
+    # Loose match: "third generator", "generator 3", "gen3"
+    for row in assets:
+        model = str(row["model"]).lower()
+        aid = str(row["asset_id"]).lower()
+        if needle in model or model in needle or needle.replace("gen", "") == aid.replace("gen", ""):
+            return {
+                "asset_id": row["asset_id"],
+                "model": row["model"],
+                "location": row["location"],
+                "operating_hours": int(row["operating_hours"]),
+                "in_service_date": row["in_service_date"],
+            }
+
     return None
 
 
@@ -157,8 +178,14 @@ def lookup_fault_table(
 
     Look up fault-table rows by symptom_id or by symptom text.  When
     ``symptom`` is given, fuzzy-matches against the symptom column.
+
+    Raises ValueError if symptom_id is not in 1..19.
     """
     faults = _load_faults()
+
+    if symptom_id is not None:
+        if not 1 <= symptom_id <= 19:
+            raise ValueError(f"symptom_id must be between 1 and 19, got {symptom_id}")
     results: list[dict] = []
 
     if symptom_id is not None:
@@ -268,6 +295,7 @@ def asset_stats(asset_id: str, window_days: int = 365) -> dict:
 
     Computes statistics for an asset from incident history.
     """
+    faults = _load_faults()
     if INCIDENTS_DB_PATH.exists():
         conn = sqlite3.connect(str(INCIDENTS_DB_PATH))
         conn.row_factory = sqlite3.Row
@@ -309,10 +337,18 @@ def asset_stats(asset_id: str, window_days: int = 365) -> dict:
     )
 
     failures_by_symptom: dict[str, int] = {}
+    symptom_titles: dict[str, str] = {}
     for r in in_window:
         if r.get("type", "").lower() == "corrective":
             sid = r.get("symptom_id", "unknown")
-            failures_by_symptom[str(sid)] = failures_by_symptom.get(str(sid), 0) + 1
+            # Find title from faults.csv
+            title = str(sid)
+            for fr in faults:
+                if int(fr["symptom_id"]) == int(sid):
+                    title = fr["symptom"]
+                    break
+            symptom_titles[str(sid)] = title
+            failures_by_symptom[title] = failures_by_symptom.get(title, 0) + 1
 
     corrective_dates = sorted(
         [r["_dt"] for r in parsed if r.get("type", "").lower() == "corrective"]
@@ -324,7 +360,7 @@ def asset_stats(asset_id: str, window_days: int = 365) -> dict:
         ]
         mtbf_days = statistics.mean(gaps)
     else:
-        mtbf_days = 0.0
+        mtbf_days = None
 
     downtimes = [
         float(r.get("downtime_h", 0) or 0)
@@ -335,7 +371,16 @@ def asset_stats(asset_id: str, window_days: int = 365) -> dict:
 
     if parsed:
         last = max(parsed, key=lambda r: r["_dt"])
-        last_intervention = last["date"]
+        last_intervention = {
+            "date": last["date"],
+            "symptom": last.get("symptom_text"),
+            "cause": last.get("cause"),
+            "action": last.get("action"),
+            "parts_used": last.get("parts_used"),
+            "downtime_h": last.get("downtime_h"),
+            "technician": last.get("technician"),
+            "wo_id": last.get("wo_id"),
+        }
     else:
         last_intervention = None
 
@@ -349,7 +394,7 @@ def asset_stats(asset_id: str, window_days: int = 365) -> dict:
     return {
         "failures_last_window": failures_last_window,
         "failures_by_symptom": failures_by_symptom,
-        "mtbf_days": round(mtbf_days, 2),
+        "mtbf_days": mtbf_days,
         "mttr_hours": round(mttr_hours, 2),
         "last_intervention": last_intervention,
         "repeat_failure": repeat_failure,
@@ -386,8 +431,8 @@ def check_parts(parts: list[str]) -> list[dict]:
                 {
                     "item": part,
                     "in_stock": False,
-                    "quantity": 0,
-                    "lead_time_days": -1,
+                    "quantity": None,
+                    "lead_time_days": None,
                 }
             )
     return results
