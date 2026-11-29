@@ -612,6 +612,31 @@ def create_work_order(state: AgentState) -> dict[str, Any]:
         content += f"\n**Estimated MTTR:** {state.get('estimated_mttr_h')} hours\n"
 
     (WORK_ORDERS_DIR / f"{wo_id}.md").write_text(content, encoding="utf-8")
+
+    # Étape 5: ligne en base pour le WO
+    from contextlib import closing
+    from data_tools.tools import connect_incidents
+    from datetime import date
+    import uuid as _uuid
+    try:
+        with closing(connect_incidents()) as c:
+            c.execute(
+                """INSERT INTO incidents
+                   (incident_id, date, asset_id, type, symptom_id, step,
+                    symptom_text, cause, action, parts_used, downtime_h,
+                    technician, wo_id, resolved)
+                   VALUES (?, ?, ?, 'preventive', NULL, NULL, ?, 'work_order',
+                           ?, 0.0, 'system', ?, 0)""",
+                (str(_uuid.uuid4()), date.today().isoformat(),
+                 state.get("asset_id"),
+                 f"Work order {wo_id} created for {state.get('symptom')}",
+                 "",
+                 wo_id),
+            )
+            c.commit()
+    except Exception:
+        pass  # Ne fait pas échouer la création du WO si la DB échoue
+
     return {
         "work_order_id": wo_id,
     }
