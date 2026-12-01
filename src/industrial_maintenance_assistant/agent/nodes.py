@@ -112,7 +112,13 @@ def intake(state: AgentState) -> dict:
     A diagnosis needs a known machine and a malfunction of the manual; otherwise, or for
     an out-of-scope request, the run is handed off.
     """
-    request = state["request"]
+    request = state.get("request") or ""
+    if not request:
+        # LangGraph Studio sends messages directly, not via "request" key
+        for message in reversed(state.get("messages", [])):
+            if isinstance(message, HumanMessage):
+                request = message.content
+                break
     candidates = match_symptom(request)
     listed = "\n".join(
         f"- {c['symptom_id']}: {c['symptom']} (similarity {c['similarity']})" for c in candidates
@@ -333,7 +339,7 @@ def respond(state: AgentState) -> dict:
     response = get_llm().invoke(
         [
             SystemMessage(RESPOND_PROMPT.format(facts=json.dumps(facts, ensure_ascii=False))),
-            HumanMessage(state["request"]),
+            HumanMessage(state.get("request") or state["messages"][-1].content if state.get("messages") else ""),
         ]
     )
     return {"final_answer": response.content, "llm_calls": 1}
