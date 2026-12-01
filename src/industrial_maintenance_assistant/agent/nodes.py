@@ -5,19 +5,19 @@ executor, validate, human_approval, create_work_order and handoff_to_expert. Eve
 answer of the LLM is checked in code before it changes the state.
 """
 
-import json
 import re
 from functools import lru_cache
 from typing import Literal
 
 from langchain_core.exceptions import OutputParserException
-from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage, ToolMessage
+from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage, ToolMessage
 from langchain_core.tools import ToolException
 from langchain_ollama import ChatOllama
 from langgraph.types import interrupt
 from pydantic import BaseModel, Field, ValidationError
 
 from industrial_maintenance_assistant import config
+from industrial_maintenance_assistant.agent import answers
 from industrial_maintenance_assistant.agent import evidence as ev
 from industrial_maintenance_assistant.agent.prompts import (
     ANSWER_PROMPT,
@@ -46,9 +46,12 @@ from industrial_maintenance_assistant.knowledge.search import manual_warnings
 
 DECISIONS = ("approve", "edit", "reject", "cancel")
 NEXT_HIGHER, OPERATOR = "next_higher", "operator"
-DONE_BY = {OPERATOR: "operator", NEXT_HIGHER: "next higher maintenance level"}
+# The operator always does the test or inspection; level says who does the corrective action.
+DONE_BY = {
+    OPERATOR: "operator",
+    NEXT_HIGHER: "operator; corrective action: next higher maintenance level",
+}
 AWAITING_PART, READY = "awaiting part", "ready"
-MAX_SOURCES = 8
 _WP_REFERENCE = re.compile(r"WP (\d{4})")
 # Errors of a tool's input or of a structured answer: given back to the LLM, not raised.
 _TOOL_INPUT_ERRORS = (ValueError, ValidationError, ToolException)
@@ -313,30 +316,22 @@ def handoff_to_expert(state: AgentState) -> dict:
 
 
 def respond(state: AgentState) -> dict:
-    """Write the final answer: templates for hand-offs, cancellations, questions; LLM otherwise."""
+    """Write the final answer.
+
+    Hand-offs, cancellations and questions use templates (answers.py). For an approved
+    plan, the LLM writes the opening (diagnosis, evidence, how the plan proceeds) and the
+    code appends the work order and the plan with the manual's exact wording.
+    """
     if state.get("escalation_reason"):
-        return {"final_answer": _handoff_answer(state)}
+        return {"final_answer": answers.handoff_answer(state)}
     if state.get("intent") == "question":
-        return {"final_answer": _question_answer(state)}
+        return {"final_answer": answers.question_answer(state)}
     if not state.get("work_order_id"):
-        return {"final_answer": _cancelled_answer(state)}
-    facts = {
-        "machine": state.get("asset_id"),
-        "symptom": state.get("symptom"),
-        "hypotheses": state.get("hypotheses"),
-        "plan": [_step_summary(step) for step in state.get("plan", [])],
-        "work_order": state.get("work_order_id"),
-        "priority": f"{state.get('priority')}: {state.get('priority_reason')}",
-        "estimated_mttr_h": state.get("estimated_mttr_h"),
-        "plan_notes": state.get("plan_notes"),
-    }
-    response = get_llm().invoke(
-        [
-            SystemMessage(RESPOND_PROMPT.format(facts=json.dumps(facts, ensure_ascii=False))),
-            HumanMessage(state["request"]),
-        ]
-    )
-    return {"final_answer": response.content, "llm_calls": 1}
+        return {"final_answer": answers.cancelled_answer(state)}
+    prompt = RESPOND_PROMPT.format(facts=answers.respond_facts(state))
+    opening = get_llm().invoke([SystemMessage(prompt), HumanMessage(state["request"])])
+    final_answer = f"{opening.content.strip()}\n\n{answers.plan_text(state)}"
+    return {"final_answer": final_answer, "llm_calls": 1}
 
 
 def _structured(
@@ -455,12 +450,7 @@ def _stock_text(parts: list[str]) -> str:
     """Stock of the parts of a step, in words, for the planner."""
     if not parts:
         return "none"
-    return "; ".join(
-        f"{p['item']} in stock"
-        if p["in_stock"]
-        else f"{p['item']} out of stock (lead time {p['lead_time_days']} days)"
-        for p in check_parts(parts)
-    )
+    return "; ".join(answers.availability(part) for part in check_parts(parts))
 
 
 def _valid_order(order: list[int], steps: dict[int, dict]) -> list[int]:
@@ -505,39 +495,3 @@ def _pages_by_wp() -> dict[str, set[int]]:
     for chunk in load_chunks().values():
         pages.setdefault(chunk["wp"], set()).update(chunk["pages"])
     return pages
-
-
-def _step_summary(step: dict) -> dict:
-    """The fields of a plan step the final answer needs."""
-    keys = ("step", "action", "cause", "done_by", "status", "wp", "page", "note")
-    return {key: step.get(key) for key in keys}
-
-
-def _handoff_answer(state: AgentState) -> str:
-    """Template of a hand-off: the reason and what was checked."""
-    checked = [f"{call['name']}({json.dumps(call['args'])})" for call in state.get("tool_log", [])]
-    return "\n".join(
-        [
-            "Escalated to an expert: no work order was created.",
-            f"Machine: {state.get('asset_id') or 'unknown'}",
-            f"Request: {state.get('request')}",
-            f"Reason: {state.get('escalation_reason')}",
-            f"Checked: {', '.join(checked) or 'nothing (stopped at intake)'}",
-        ]
-    )
-
-
-def _question_answer(state: AgentState) -> str:
-    """The LLM's answer to a question, followed by the sources found by the tools."""
-    last = state["messages"][-1]
-    answer = last.content if isinstance(last, AIMessage) else ""
-    cited = ev.sources(state.get("evidence", []))[:MAX_SOURCES]
-    return answer + ("\n\nSources: " + "; ".join(cited) if cited else "")
-
-
-def _cancelled_answer(state: AgentState) -> str:
-    """Template of a cancelled run."""
-    return (
-        f"Cancelled by the supervisor: no work order was created for {state.get('asset_id')} "
-        f"({state.get('symptom')})."
-    )

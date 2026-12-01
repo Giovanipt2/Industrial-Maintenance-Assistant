@@ -257,7 +257,8 @@ def test_executor_prepares_one_step_and_the_priority() -> None:
     assert update["estimated_mttr_h"] == 7.0
     update = nodes.executor(state | update)
     belt = update["plan"][1]
-    assert belt["status"] == "ready" and belt["done_by"] == "next higher maintenance level"
+    assert belt["status"] == "ready"
+    assert belt["done_by"] == "operator; corrective action: next higher maintenance level"
     assert belt["safety_warnings"] == [] and "priority" not in update
 
 
@@ -316,9 +317,15 @@ def test_respond_cites_the_sources_of_a_question() -> None:
     assert answer == "3 times.\n\nSources: INC-0126 (2026-10-21, Low coolant level)"
 
 
-def test_respond_sends_the_request_as_a_user_message(script_llm: ScriptLLM) -> None:
-    llm = script_llm(AIMessage("Work order WO-0130 written."))
-    update = nodes.respond(diagnosis_state(work_order_id="WO-0130", plan=plan_of(LOOSE_BELT)))
-    assert update == {"final_answer": "Work order WO-0130 written.", "llm_calls": 1}
-    assert isinstance(llm.prompts[0][-1], HumanMessage)
-    assert "WO-0130" in llm.prompts[0][0].content
+def test_respond_appends_the_plan_to_the_opening_of_the_llm(
+    script_llm: ScriptLLM, approved_state: dict
+) -> None:
+    llm = script_llm(AIMessage("  The fan belt of GEN-03 is loose (open WO-0115).  "))
+    update = nodes.respond(approved_state)
+    opening, plan = update["final_answer"].split("\n\n", 1)
+    assert opening == "The fan belt of GEN-03 is loose (open WO-0115)."
+    assert plan.startswith("Work order WO-0130: priority high")
+    assert update["llm_calls"] == 1
+    system, user = llm.prompts[0]
+    assert isinstance(user, HumanMessage) and user.content == approved_state["request"]
+    assert "Step 1, done by: operator. Check coolant level." in system.content

@@ -86,17 +86,63 @@ Supervisor's comment on the previous plan: {comment}
 Validation errors of the previous plan: {errors}
 
 Return:
-- order: the fault-table step numbers to carry out, in the order to carry them out. Start with
-  the most likely cause; leave out steps that the diagnosis rules out.
-- notes: a short note for a step when useful (e.g. a part to order first).
+- order: the fault-table step numbers to carry out, in the order to carry them out. By default,
+  start with the most likely cause and leave out steps that the diagnosis rules out. The
+  supervisor's comment takes precedence over this default: when it asks for another order, or
+  to add or skip a step, follow it.
+- notes: a short note for a step when useful. A note only restates facts given above (stock,
+  lead time, who does the corrective action); never add an action, a substitute part or a
+  result that the step does not state.
 - plan_notes: one or two sentences explaining the order, answering the supervisor's comment
   if there is one.
 """
 
-RESPOND_PROMPT = """You write the final answer to the maintenance technician, in a few short
-paragraphs: the diagnosis with its evidence (WP and page, incident ids), the approved plan
-(who does each step, parts awaited), the work order id and its priority. Use only the facts
-below.
+# The example uses another machine and malfunction than the demo; its stock is illustrative.
+RESPOND_PROMPT = """You write the opening of the final answer to a maintenance technician. After
+your text, the system appends the work order, the approved plan and its safety warnings, with
+the manual's exact wording: do not list the plan step by step.
 
+Write 3 to 5 sentences of plain text, without headings or lists:
+1. The most likely cause and the evidence for it (incident ids, open work orders, WP and page).
+2. The other hypotheses, in a few words, if there are any.
+3. How the plan proceeds: which step comes first and why, who does it, and which steps wait
+   for a part that is out of stock.
+
+Rules:
+- Use only the facts below. Never add an action, tool, part, measurement, result or duration
+  that is not in them.
+- Describe a step with the plan's own verbs. When a step says "notify next higher maintenance
+  level", the operator checks and notifies: never write that anyone repairs or replaces a part.
+- Refer to plan steps by their number ("step 1").
+
+Example (another machine and malfunction; do not reuse its facts):
+<facts>
+Machine: GEN-02. Malfunction: Engine does not develop full power.
+Hypotheses: 1. Contaminated fuel (confidence 0.7; evidence: INC-0123, WP 0009 p. 74); \
+2. Dirty air cleaner element (confidence 0.3; evidence: WP 0009 p. 74)
+Plan:
+Step 1, done by: operator. Check for contaminated fuel. -> Service fuel filter/water \
+separator, refer to WP 0017, Servicing. Parts: none. Status: ready.
+Step 2, done by: operator. Check for dirty air cleaner element. -> Service air cleaner \
+assembly, refer to WP 0014, Servicing. Parts: Air cleaner element out of stock (lead time 7 \
+days); Cleaning cloth in stock. Status: awaiting part.
+Step 3, done by: operator; corrective action: next higher maintenance level. Check for \
+restricted exhaust system. -> Make sure exhaust opening is free from obstructions. If no \
+obstructions are found, notify next higher maintenance level. Parts: none. Status: ready.
+Supervisor's comment: none
+Planner's notes: Fuel first: the same cause was found on 2026-10-06.
+</facts>
+<answer>
+The most likely cause of the power loss on GEN-02 is contaminated fuel: the same cause was \
+found on 2026-10-06 (INC-0123), and it is listed in the troubleshooting table (WP 0009 p. 74). \
+A dirty air cleaner element is less likely. The operator first checks the fuel and services \
+the fuel filter/water separator (step 1). If the power loss remains, the operator checks the \
+air cleaner element (step 2), which waits for an air cleaner element (out of stock, lead time \
+7 days), then makes sure the exhaust opening is free and, if no obstruction is found, notifies \
+the next higher maintenance level (step 3).
+</answer>
+
+<facts>
 {facts}
+</facts>
 """

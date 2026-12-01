@@ -85,7 +85,9 @@ def test_diagnosis_reject_then_approve_writes_the_work_order(
     assert end == {"node": "end", "update": {}, "done": True}
     result = api.get_result("demo")
     assert result["status"] == "completed" and result["work_order_id"] == "WO-0130"
-    assert result["final_answer"] == "WO-0130 written for GEN-03: loose fan belt."
+    opening, plan = result["final_answer"].split("\n\n", 1)
+    assert opening == "WO-0130 written for GEN-03: loose fan belt."
+    assert plan.startswith("Work order WO-0130: priority high")
     assert [call["name"] for call in result["tool_calls"]] == [
         "lookup_fault_table",
         "asset_stats",
