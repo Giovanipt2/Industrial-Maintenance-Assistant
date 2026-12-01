@@ -1,66 +1,50 @@
-"""Tool wrappers for the agent (Person 3).
+"""LLM tools of diagnose_agent: four data-layer contract functions, and result compaction.
 
-LangChain tools that wrap the data-layer functions so they can be
-called by the LLM via tool_use (ReAct pattern).
-
-Per the contract (§6.2), the LLM has only 4 tools:
-- search_manual, lookup_fault_table, query_incidents, asset_stats
-check_parts, match_symptom and get_asset are called in CODE by nodes,
-NOT exposed as LLM tools.
+The functions' own docstrings are the tool descriptions the LLM reads (when to use the
+tool, arguments, returned keys). check_parts, match_symptom, get_asset and
+manual_warnings are called in code by the nodes, never by the LLM (Project_Definition §6.2).
 """
 
-from __future__ import annotations
+import json
 
-from typing import Any
+from langchain_core.tools import BaseTool, tool
 
-from langchain_core.tools import tool
+from industrial_maintenance_assistant import config
+from industrial_maintenance_assistant.data_tools.tools import (
+    asset_stats,
+    lookup_fault_table,
+    query_incidents,
+)
+from industrial_maintenance_assistant.knowledge.search import search_manual
 
-from industrial_maintenance_assistant.data_tools.tools import lookup_fault_table, query_incidents, asset_stats
-
-
-def _get_search_manual():
-    """Import search_manual lazily to avoid hard dependency on pymupdf at module load."""
-    from industrial_maintenance_assistant.knowledge.search import search_manual
-    return search_manual
-
-
-@tool
-def lookup_fault_table_tool(symptom_id: int | None = None,
-                            symptom: str | None = None) -> list[dict]:
-    """Get troubleshooting steps for a malfunction."""
-    return lookup_fault_table(symptom_id=symptom_id, symptom=symptom)
-
-
-@tool
-def query_incidents_tool(asset_id: str, symptom_id: int | None = None,
-                         since: str | None = None, limit: int = 20) -> list[dict]:
-    """Query incident history for a machine."""
-    return query_incidents(asset_id=asset_id, symptom_id=symptom_id,
-                           since=since, limit=limit)
-
-
-@tool
-def asset_stats_tool(asset_id: str, window_days: int = 365) -> dict:
-    """Get MTBF, MTTR, failure counts for a machine."""
-    return asset_stats(asset_id=asset_id, window_days=window_days)
-
-
-@tool
-def search_manual_tool(query: str, k: int = 5) -> list[dict]:
-    """Search the equipment manual for relevant passages."""
-    search_manual = _get_search_manual()
-    return search_manual(query, k=k)
-
-
-# All available tools — only 4 exposed to the LLM per contract §6.2
-ALL_TOOLS: list[Any] = [
-    search_manual_tool,
-    lookup_fault_table_tool,
-    query_incidents_tool,
-    asset_stats_tool,
+DIAGNOSE_TOOLS: list[BaseTool] = [
+    tool(function) for function in (search_manual, lookup_fault_table, query_incidents, asset_stats)
 ]
+TOOLS_BY_NAME: dict[str, BaseTool] = {t.name: t for t in DIAGNOSE_TOOLS}
 
 
-def get_tools() -> list:
-    """Return list of all tools for binding to LLM."""
-    return ALL_TOOLS
+def compact_result(result: object, max_chars: int = config.TOOL_RESULT_MAX_CHARS) -> str:
+    """Serialise a tool result as JSON text for the LLM, at most about max_chars long.
+
+    A list that is too long keeps its first items (tools return the most relevant or
+    most recent first) and ends with a note saying how many items were left out, so the
+    JSON stays valid instead of being cut in the middle.
+
+    Args:
+        result: The tool's return value (JSON-safe by contract).
+        max_chars: Length budget of the text.
+
+    Returns:
+        JSON text.
+    """
+    text = json.dumps(result, ensure_ascii=False)
+    if len(text) <= max_chars or not isinstance(result, list):
+        return text
+    kept = list(result)
+    while kept:
+        kept.pop()
+        note = {"note": f"{len(result) - len(kept)} more items not shown; narrow the query."}
+        text = json.dumps([*kept, note], ensure_ascii=False)
+        if len(text) <= max_chars:
+            return text
+    return text

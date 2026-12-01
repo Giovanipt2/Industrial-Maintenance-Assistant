@@ -24,10 +24,11 @@ from pydantic import BaseModel, Field
 from industrial_maintenance_assistant.config import (
     LLM_MODEL, MAX_TOOL_CALLS, MAX_REVISIONS, RECURSION_LIMIT, OLLAMA_BASE_URL,
     WORK_ORDERS_DIR, SYMPTOM_MATCH_THRESHOLD, SYMPTOM_CANDIDATES,
-    OLLAMA_NUM_CTX, OLLAMA_TEMPERATURE
+    OLLAMA_NUM_CTX, OLLAMA_TEMPERATURE, LLM_REASONING
 )
 from industrial_maintenance_assistant.agent.state import AgentState
-from industrial_maintenance_assistant.agent.tools import get_tools
+from industrial_maintenance_assistant.agent.tools import DIAGNOSE_TOOLS, TOOLS_BY_NAME, compact_result
+from industrial_maintenance_assistant.agent.work_orders import save_work_order
 from industrial_maintenance_assistant.agent.prompts import (
     INTAKE_PROMPT, INTAKE_WITH_CANDIDATES_PROMPT, DIAGNOSE_PROMPT,
     PLANNER_PROMPT, RESPOND_PROMPT
@@ -44,6 +45,7 @@ def get_llm():
             model=LLM_MODEL,
             temperature=OLLAMA_TEMPERATURE,
             num_ctx=OLLAMA_NUM_CTX,
+            reasoning=LLM_REASONING,
         )
     return _llm
 
@@ -216,7 +218,7 @@ def diagnose_agent(state: AgentState) -> dict[str, Any]:
             "messages": [],
         }
 
-    llm_with_tools = get_llm().bind_tools(get_tools())
+    llm_with_tools = get_llm().bind_tools(DIAGNOSE_TOOLS)
     response = llm_with_tools.invoke([
         SystemMessage(content=DIAGNOSE_PROMPT.format(
             asset_id=asset_id,
@@ -296,7 +298,7 @@ def diagnose_agent(state: AgentState) -> dict[str, Any]:
 # Node 3: diagnose_tools
 # ---------------------------------------------------------------------------
 def diagnose_tools(state: AgentState) -> dict[str, Any]:
-    tools = {t.name: t for t in get_tools()}
+    tools = TOOLS_BY_NAME
     message = state["messages"][-1]
 
     if not (isinstance(message, AIMessage) and getattr(message, "tool_calls", None)):
@@ -316,9 +318,7 @@ def diagnose_tools(state: AgentState) -> dict[str, Any]:
         try:
             result = tool.invoke(tc.get("args", {}))
             # Serialize to JSON, truncate per-chunk to avoid context overflow
-            content = json.dumps(result, default=str, ensure_ascii=False)
-            # Compact: keep only essential fields per tool type
-            content = content[:3000] + ("... [truncated]" if len(content) > 3000 else "")
+            content = compact_result(result)
             results.append(ToolMessage(
                 tool_call_id=tc["id"],
                 content=content
@@ -326,7 +326,7 @@ def diagnose_tools(state: AgentState) -> dict[str, Any]:
 
             tool_name = tc["name"]
             args = tc.get("args", {})
-            if tool_name == "search_manual_tool":
+            if tool_name == "search_manual":
                 for chunk in result:
                     evidence_entries.append({
                         "source": "manual",
@@ -337,7 +337,7 @@ def diagnose_tools(state: AgentState) -> dict[str, Any]:
                         "text": chunk.get("text", "")[:700],
                         "query": args.get("query", ""),
                     })
-            elif tool_name == "lookup_fault_table_tool":
+            elif tool_name == "lookup_fault_table":
                 for step in result:
                     evidence_entries.append({
                         "source": "fault_table",
@@ -350,7 +350,7 @@ def diagnose_tools(state: AgentState) -> dict[str, Any]:
                         "cause": step.get("cause"),
                         "parts": step.get("parts", []),
                     })
-            elif tool_name == "query_incidents_tool":
+            elif tool_name == "query_incidents":
                 for inc in result:
                     evidence_entries.append({
                         "source": "incidents",
@@ -361,7 +361,7 @@ def diagnose_tools(state: AgentState) -> dict[str, Any]:
                         "cause": inc.get("cause"),
                         "action": inc.get("action"),
                     })
-            elif tool_name == "asset_stats_tool":
+            elif tool_name == "asset_stats":
                 evidence_entries.append({
                     "source": "asset_stats",
                     "asset_id": args.get("asset_id"),
@@ -377,10 +377,10 @@ def diagnose_tools(state: AgentState) -> dict[str, Any]:
                 content=f"Error: {e!s}"
             ))
 
-    existing_evidence = state.get("evidence", [])
     return {
         "messages": results,
-        "evidence": existing_evidence + evidence_entries,
+        "evidence": evidence_entries,
+        "tool_log": [{"name": tc["name"], "args": tc.get("args", {})} for tc in message.tool_calls],
     }
 
 # ---------------------------------------------------------------------------
@@ -543,6 +543,7 @@ def human_approval(state: AgentState) -> dict[str, Any]:
         return {
             "approval": kind,
             "plan": decision.get("edits") or state.get("plan", []),
+            "current_step": 0,
             "revision_count": 0,
             "supervisor_comment": decision.get("comment", ""),
             "plan_notes": decision.get("comment", ""),
@@ -573,70 +574,7 @@ def create_work_order(state: AgentState) -> dict[str, Any]:
             "escalation_reason": "Work order creation refused: approval not granted",
         }
 
-    WORK_ORDERS_DIR.mkdir(parents=True, exist_ok=True)
-
-    # WO-0001… séquentiel depuis le max existant (fichiers + base incidents)
-    nums = []
-    if WORK_ORDERS_DIR.exists():
-        for f in WORK_ORDERS_DIR.glob("WO-*.md"):
-            try:
-                nums.append(int(f.stem.split("-")[1]))
-            except (ValueError, IndexError):
-                pass
-
-    from contextlib import closing
-    from industrial_maintenance_assistant.data_tools.store import connect_incidents
-    with closing(connect_incidents()) as c:
-        row = c.execute("SELECT MAX(CAST(SUBSTR(wo_id, 4) AS INTEGER)) FROM incidents").fetchone()
-        if row and row[0]:
-            nums.append(int(row[0]))
-
-    next_num = max(nums, default=0) + 1
-    wo_id = f"WO-{next_num:04d}"
-
-    content = f"# Work Order {wo_id}\n\n"
-    content += f"**Asset:** {state.get('asset_id')}\n"
-    content += f"**Symptom:** {state.get('symptom')}\n"
-    content += f"**Approver:** {state.get('approver', 'n/a')}\n"
-    content += f"**Supervisor comment:** {state.get('supervisor_comment', 'n/a')}\n"
-    content += f"**Plan notes:** {state.get('plan_notes', 'n/a')}\n"
-    content += f"**Plan:**\n"
-    for i, step in enumerate(state.get("plan", []), 1):
-        parts_status = step.get("parts_status", [])
-        parts_info = ", ".join(
-            f"{p.get('item', '')} ({'in stock' if p.get('in_stock') else 'OUT OF STOCK'})"
-            for p in parts_status
-        ) or "no parts"
-        content += f"{i}. {step.get('action')} [{step.get('wp')} p.{step.get('page')}] — parts: {parts_info}\n"
-    if state.get("estimated_mttr_h") is not None:
-        content += f"\n**Estimated MTTR:** {state.get('estimated_mttr_h')} hours\n"
-
-    (WORK_ORDERS_DIR / f"{wo_id}.md").write_text(content, encoding="utf-8")
-
-    # Étape 5: ligne en base pour le WO
-    from contextlib import closing
-    from industrial_maintenance_assistant.data_tools.store import connect_incidents
-    from datetime import date
-    import uuid as _uuid
-    try:
-        with closing(connect_incidents()) as c:
-            c.execute(
-                """INSERT INTO incidents
-                   (incident_id, date, asset_id, type, symptom_id, step,
-                    symptom_text, cause, action, parts_used, downtime_h,
-                    technician, wo_id, resolved)
-                   VALUES (?, ?, ?, 'preventive', NULL, NULL, ?, 'work_order',
-                           ?, 0.0, 'system', ?, 0)""",
-                (str(_uuid.uuid4()), date.today().isoformat(),
-                 state.get("asset_id"),
-                 f"Work order {wo_id} created for {state.get('symptom')}",
-                 "",
-                 wo_id),
-            )
-            c.commit()
-    except Exception:
-        pass  # Ne fait pas échouer la création du WO si la DB échoue
-
+    wo_id = save_work_order(state)
     return {
         "work_order_id": wo_id,
     }
@@ -704,56 +642,3 @@ def respond(state: AgentState) -> dict[str, Any]:
         "final_answer": final,
         "messages": [],
     }
-
-# ---------------------------------------------------------------------------
-# Routing functions (read real state fields, no _next)
-# ---------------------------------------------------------------------------
-def route_intake(state: AgentState) -> str:
-    if state.get("escalation_reason"):
-        return "handoff_to_expert"
-    return "diagnose_agent"
-
-
-def route_diagnose(state: AgentState) -> str:
-    if state.get("escalation_reason"):
-        return "handoff_to_expert"
-    last = state["messages"][-1] if state.get("messages") else None
-    if last and getattr(last, "tool_calls", None):
-        return "diagnose_tools"
-    return "planner"
-
-
-def route_planner(state: AgentState) -> str:
-    return "executor"
-
-
-def route_executor(state: AgentState) -> str:
-    if state.get("current_step", 0) < len(state.get("plan", [])):
-        return "executor"
-    return "validate"
-
-
-def route_validate(state: AgentState) -> str:
-    if state.get("escalation_reason"):
-        return "handoff_to_expert"
-    if state.get("validation_errors"):
-        return "planner"
-    return "human_approval"
-
-
-def route_approval(state: AgentState) -> str:
-    if state.get("escalation_reason"):
-        return "handoff_to_expert"
-    return {
-        "approve": "create_work_order",
-        "edit": "validate",
-        "reject": "planner",
-    }.get(state.get("approval"), "respond")
-
-
-def route_work_order(state: AgentState) -> str:
-    return "respond"
-
-
-def route_handoff(state: AgentState) -> str:
-    return "respond"
