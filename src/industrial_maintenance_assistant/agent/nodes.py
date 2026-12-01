@@ -1,644 +1,543 @@
-"""All 10 nodes of the agent (Person 3).
+"""The 10 nodes of the agent graph (Project_Definition §5.1).
 
-intake → diagnose_agent → diagnose_tools → planner → executor → validate
-→ human_approval → create_work_order → respond
-              ↘ handoff_to_expert → respond
-
-All nodes are SYNC (graph.stream is synchronous). No `_next` field in state.
-Routers read real state fields and nodes return partial updates.
+LLM nodes: intake, diagnose_agent, planner and respond. Code nodes: diagnose_tools,
+executor, validate, human_approval, create_work_order and handoff_to_expert. Every
+answer of the LLM is checked in code before it changes the state.
 """
-
-from __future__ import annotations
 
 import json
 import re
-import uuid
-from pathlib import Path
-from typing import Any
+from functools import lru_cache
+from typing import Literal
 
-from langchain_core.messages import HumanMessage, AIMessage, SystemMessage, ToolMessage
+from langchain_core.exceptions import OutputParserException
+from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage, ToolMessage
+from langchain_core.tools import ToolException
 from langchain_ollama import ChatOllama
 from langgraph.types import interrupt
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 
-from industrial_maintenance_assistant.config import (
-    LLM_MODEL, MAX_TOOL_CALLS, MAX_REVISIONS, RECURSION_LIMIT, OLLAMA_BASE_URL,
-    WORK_ORDERS_DIR, SYMPTOM_MATCH_THRESHOLD, SYMPTOM_CANDIDATES,
-    OLLAMA_NUM_CTX, OLLAMA_TEMPERATURE, LLM_REASONING
+from industrial_maintenance_assistant import config
+from industrial_maintenance_assistant.agent import evidence as ev
+from industrial_maintenance_assistant.agent.prompts import (
+    ANSWER_PROMPT,
+    DIAGNOSE_PROMPT,
+    HYPOTHESES_PROMPT,
+    INTAKE_PROMPT,
+    PLANNER_PROMPT,
+    RESPOND_PROMPT,
 )
 from industrial_maintenance_assistant.agent.state import AgentState
-from industrial_maintenance_assistant.agent.tools import DIAGNOSE_TOOLS, TOOLS_BY_NAME, compact_result
-from industrial_maintenance_assistant.agent.work_orders import save_work_order
-from industrial_maintenance_assistant.agent.prompts import (
-    INTAKE_PROMPT, INTAKE_WITH_CANDIDATES_PROMPT, DIAGNOSE_PROMPT,
-    PLANNER_PROMPT, RESPOND_PROMPT
+from industrial_maintenance_assistant.agent.tools import (
+    DIAGNOSE_TOOLS,
+    TOOLS_BY_NAME,
+    compact_result,
 )
+from industrial_maintenance_assistant.agent.work_orders import priority_for, save_work_order
+from industrial_maintenance_assistant.data_tools.tools import (
+    asset_stats,
+    check_parts,
+    get_asset,
+    lookup_fault_table,
+    match_symptom,
+)
+from industrial_maintenance_assistant.knowledge.index import load_chunks
+from industrial_maintenance_assistant.knowledge.search import manual_warnings
 
-_llm = None
+DECISIONS = ("approve", "edit", "reject", "cancel")
+NEXT_HIGHER, OPERATOR = "next_higher", "operator"
+DONE_BY = {OPERATOR: "operator", NEXT_HIGHER: "next higher maintenance level"}
+AWAITING_PART, READY = "awaiting part", "ready"
+MAX_SOURCES = 8
+_WP_REFERENCE = re.compile(r"WP (\d{4})")
+# Errors of a tool's input or of a structured answer: given back to the LLM, not raised.
+_TOOL_INPUT_ERRORS = (ValueError, ValidationError, ToolException)
+_STRUCTURED_ERRORS = (OutputParserException, ValidationError, ValueError)
 
 
-def get_llm():
-    global _llm
-    if _llm is None:
-        _llm = ChatOllama(
-            base_url=OLLAMA_BASE_URL,
-            model=LLM_MODEL,
-            temperature=OLLAMA_TEMPERATURE,
-            num_ctx=OLLAMA_NUM_CTX,
-            reasoning=LLM_REASONING,
-        )
-    return _llm
+class IntakeDecision(BaseModel):
+    """What the intake LLM reads in the technician's request."""
 
-
-# ---------------------------------------------------------------------------
-# Pydantic schemas for structured output
-# ---------------------------------------------------------------------------
-class SymptomPick(BaseModel):
-    """LLM picks ONE symptom_id from the top-3 candidates, or null."""
-    symptom_id: int | None = Field(
-        description="Chosen symptom_id from the candidates, or null if none fits."
-    )
+    intent: Literal["diagnosis", "question", "other"]
+    asset_id: str | None = Field(description="Machine as written in the request, or null.")
+    symptom_id: int | None = Field(description="Id of one candidate malfunction, or null.")
+    context: str = Field(default="", description="Extra details given by the technician.")
 
 
 class Hypothesis(BaseModel):
-    step: int = Field(description="Step number in the fault table")
-    cause: str = Field(description="Short cause name from the fault table")
-    confidence: float = Field(description="Confidence score 0.0 to 1.0")
-    evidence: list[str] = Field(default_factory=list, description="WP, page, incident ids")
+    """One possible cause: a step of the fault table, with its evidence."""
+
+    step: int
+    confidence: float
+    evidence: list[str] = Field(default_factory=list)
 
 
-class DiagnosisOutput(BaseModel):
-    hypotheses: list[Hypothesis] = Field(default_factory=list)
-    diagnosis_status: str = Field(default="uncertain")
-    needs_more_tools: bool = Field(default=False)
+class DiagnosisDecision(BaseModel):
+    """The diagnosis: hypotheses, most likely first."""
+
+    hypotheses: list[Hypothesis]
+    diagnosis_status: Literal["confirmed", "uncertain"]
 
 
-class PlanOutput(BaseModel):
-    plan: list[dict] = Field(default_factory=list)
+class StepNote(BaseModel):
+    """A short note for one fault-table step of the plan."""
+
+    step: int
+    note: str
 
 
-# ---------------------------------------------------------------------------
-# Node 1: intake
-# ---------------------------------------------------------------------------
-def intake(state: AgentState) -> dict[str, Any]:
-    request = state.get("request", "")
+class PlanDecision(BaseModel):
+    """The planner's choice: which fault-table steps, in which order, and why."""
 
-    from industrial_maintenance_assistant.data_tools.tools import match_symptom, get_asset
+    order: list[int]
+    notes: list[StepNote] = Field(default_factory=list)
+    plan_notes: str = ""
 
-    # Check asset FIRST (no cost), before embeddings
-    asset_match = re.search(r'GEN[-\s#]*(\d+)', request, re.I)
-    asset_id = None
-    equipment = None
-    escalation_reason = None
 
-    if asset_match:
-        candidate_asset = f"GEN-{int(asset_match.group(1)):02d}"
-        try:
-            asset = get_asset(candidate_asset)
-            if asset:
-                asset_id = candidate_asset
-                equipment = asset["model"]
-        except ValueError:
-            escalation_reason = f"Unknown asset_id '{candidate_asset}'"
-    else:
-        escalation_reason = "No asset_id mentioned in request"
-
-    # Remove asset mention from text before symptom matching
-    symptom_text = re.sub(r'GEN[-\s#]*\d+', '', request, flags=re.I).strip()
-    if not symptom_text:
-        symptom_text = request
-
-    # Get top-3 symptom candidates from embeddings layer (in CODE, not LLM tool)
-    candidates = match_symptom(symptom_text, k=SYMPTOM_CANDIDATES)
-
-    if not candidates:
-        return {
-            "symptom": symptom_text,
-            "symptom_id": None,
-            "asset_id": asset_id,
-            "equipment": equipment,
-            "candidates": [],
-            "context": "",
-            "tool_calls_count": 0,
-            "escalation_reason": escalation_reason or "Symptom not in the manual: no match_symptom candidate above threshold",
-            "messages": [],
-        }
-
-    # Let the LLM pick one candidate from the top-3 (§6.4)
-    candidates_str = "\n".join(
-        f"- symptom_id {c['symptom_id']}: {c['symptom']} (similarity: {c['similarity']})"
-        for c in candidates
+@lru_cache(maxsize=1)
+def get_llm() -> ChatOllama:
+    """Return the chat model, created once (lru_cache); built-in reasoning stays off."""
+    return ChatOllama(
+        model=config.LLM_MODEL,
+        base_url=config.OLLAMA_BASE_URL,
+        temperature=config.OLLAMA_TEMPERATURE,
+        num_ctx=config.OLLAMA_NUM_CTX,
+        reasoning=config.LLM_REASONING,
     )
-    try:
-        pick = get_llm().with_structured_output(SymptomPick).invoke([
-            SystemMessage(content=INTAKE_WITH_CANDIDATES_PROMPT.format(
-                candidates=candidates_str,
-                symptom=symptom_text
-            ))
-        ])
-        chosen = pick.symptom_id
-        ids = {c["symptom_id"] for c in candidates}
-        if chosen not in ids:
-            return {
-                "symptom": symptom_text,
-                "symptom_id": None,
-                "asset_id": asset_id,
-                "equipment": equipment,
-                "candidates": candidates,
-                "context": "",
-                "tool_calls_count": 0,
-                "escalation_reason": "Symptom not in the manual: LLM picked invalid candidate",
-                "messages": [],
-            }
-    except Exception:
-        # One retry, then handoff
-        try:
-            pick = get_llm().with_structured_output(SymptomPick).invoke([
-                SystemMessage(content=INTAKE_WITH_CANDIDATES_PROMPT.format(
-                    candidates=candidates_str,
-                    symptom=symptom_text
-                )),
-                HumanMessage(content="Your previous response was invalid. "
-                                   "Choose one symptom_id from the candidates, or null."),
-            ])
-            chosen = pick.symptom_id
-            ids = {c["symptom_id"] for c in candidates}
-            if chosen not in ids:
-                raise ValueError("Invalid candidate on retry")
-        except Exception:
-            return {
-                "symptom": symptom_text,
-                "symptom_id": None,
-                "asset_id": asset_id,
-                "equipment": equipment,
-                "candidates": candidates,
-                "context": "",
-                "tool_calls_count": 0,
-                "escalation_reason": "Symptom not in the manual: LLM failed to pick a valid candidate",
-                "messages": [],
-            }
 
-    if asset_id is None:
-        return {
-            "symptom": symptom_text,
-            "symptom_id": chosen,
-            "asset_id": None,
-            "equipment": None,
-            "candidates": candidates,
-            "context": "",
-            "tool_calls_count": 0,
-            "escalation_reason": escalation_reason or "No asset_id mentioned in request",
-            "messages": [],
-        }
 
-    return {
-        "symptom": symptom_text,
-        "symptom_id": chosen,
-        "asset_id": asset_id,
-        "equipment": equipment,
-        "candidates": candidates,
-        "context": "",
-        "tool_calls_count": 0,
-        "escalation_reason": None,
-        "messages": [],
+def intake(state: AgentState) -> dict:
+    """Read the request: intent, machine, malfunction (one of match_symptom's top 3), context.
+
+    A diagnosis needs a known machine and a malfunction of the manual; otherwise, or for
+    an out-of-scope request, the run is handed off.
+    """
+    request = state["request"]
+    candidates = match_symptom(request)
+    listed = "\n".join(
+        f"- {c['symptom_id']}: {c['symptom']} (similarity {c['similarity']})" for c in candidates
+    )
+    messages = [
+        SystemMessage(INTAKE_PROMPT.format(candidates=listed or "none")),
+        HumanMessage(request),
+    ]
+    decision, calls = _structured(IntakeDecision, messages)
+    update = {"candidates": candidates, "tool_calls_count": 0, "llm_calls": calls}
+    if decision is None:
+        return {**update, "escalation_reason": "Invalid structured output in intake"}
+    asset = get_asset(decision.asset_id) if decision.asset_id else None
+    titles = {c["symptom_id"]: c["symptom"] for c in candidates}
+    symptom_id = decision.symptom_id if decision.symptom_id in titles else None
+    update |= {
+        "intent": decision.intent,
+        "asset_id": asset["asset_id"] if asset else None,
+        "equipment": asset["model"] if asset else None,
+        "symptom_id": symptom_id,
+        "symptom": titles.get(symptom_id, request),
+        "context": decision.context,
     }
-
-# ---------------------------------------------------------------------------
-# Node 2: diagnose_agent (LLM with tools - ReAct)
-# ---------------------------------------------------------------------------
-def diagnose_agent(state: AgentState) -> dict[str, Any]:
-    asset_id = state.get("asset_id") or "unknown"
-    equipment = state.get("equipment") or "unknown"
-    symptom = state.get("symptom") or ""
-    symptom_id = state.get("symptom_id")
-
-    if state.get("tool_calls_count", 0) >= MAX_TOOL_CALLS:
-        return {
-            "escalation_reason": f"Max tool calls ({MAX_TOOL_CALLS}) reached without confirmed diagnosis",
-            "messages": [],
-        }
-
-    llm_with_tools = get_llm().bind_tools(DIAGNOSE_TOOLS)
-    response = llm_with_tools.invoke([
-        SystemMessage(content=DIAGNOSE_PROMPT.format(
-            asset_id=asset_id,
-            equipment=equipment,
-            symptom=symptom,
-            symptom_id=symptom_id if symptom_id is not None else "not yet determined",
-            max_tool_calls=MAX_TOOL_CALLS
-        ))
-    ] + state.get("messages", []))
-
-    new_messages = state.get("messages", []) + [response]
-    new_count = state.get("tool_calls_count", 0) + 1
-
-    if hasattr(response, "tool_calls") and response.tool_calls:
-        if new_count >= MAX_TOOL_CALLS:
-            return {
-                "escalation_reason": f"Max tool calls ({MAX_TOOL_CALLS}) reached",
-                "messages": new_messages,
-                "tool_calls_count": new_count,
-            }
-        return {
-            "messages": new_messages,
-            "tool_calls_count": new_count,
-        }
-
-    # No tool calls: parse structured output WITH message history
-    try:
-        parsed = get_llm().with_structured_output(DiagnosisOutput).invoke([
-            SystemMessage(content=DIAGNOSE_PROMPT.format(
-                asset_id=asset_id,
-                equipment=equipment,
-                symptom=symptom,
-                symptom_id=symptom_id if symptom_id is not None else "not yet determined",
-                max_tool_calls=MAX_TOOL_CALLS
-            )),
-        ] + new_messages)
-    except Exception:
-        return {
-            "escalation_reason": "Invalid structured output after retry",
-            "messages": new_messages,
-            "tool_calls_count": new_count,
-        }
-
-    # Filter hypotheses: step must exist in fault table for this symptom
-    valid_steps = set()
-    if symptom_id is not None:
-        from industrial_maintenance_assistant.data_tools.tools import lookup_fault_table
-        for fs in lookup_fault_table(symptom_id=symptom_id):
-            valid_steps.add(fs.get("step"))
-
-    filtered_hypotheses = []
-    for h in parsed.hypotheses:
-        if h.step in valid_steps or not valid_steps:
-            filtered_hypotheses.append({
-                "step": h.step,
-                "cause": h.cause,
-                "confidence": h.confidence,
-                "evidence": h.evidence,
-            })
-
-    if not filtered_hypotheses:
-        return {
-            "escalation_reason": "No evidence: no valid hypotheses found",
-            "messages": new_messages,
-            "tool_calls_count": new_count,
-        }
-
-    return {
-        "hypotheses": filtered_hypotheses,
-        "diagnosis_status": parsed.diagnosis_status,
-        "messages": new_messages,
-        "tool_calls_count": new_count,
-    }
+    reason = _intake_problem(decision, asset, symptom_id)
+    return {**update, "escalation_reason": reason} if reason else update
 
 
-# ---------------------------------------------------------------------------
-# Node 3: diagnose_tools
-# ---------------------------------------------------------------------------
-def diagnose_tools(state: AgentState) -> dict[str, Any]:
-    tools = TOOLS_BY_NAME
+def diagnose_agent(state: AgentState) -> dict:
+    """ReAct step: ask the LLM for tool calls or a conclusion, within the tool-call budget.
+
+    For a diagnosis, the conclusion becomes up to MAX_HYPOTHESES hypotheses, checked
+    against the fault table; for a question, the LLM's last message is the answer.
+    """
+    response = (
+        get_llm()
+        .bind_tools(DIAGNOSE_TOOLS)
+        .invoke([SystemMessage(_investigation_prompt(state)), *state["messages"]])
+    )
+    update = {"messages": [response], "llm_calls": 1}
+    if response.tool_calls:
+        total = state.get("tool_calls_count", 0) + len(response.tool_calls)
+        if total > config.MAX_TOOL_CALLS:
+            reason = f"Diagnosis loop: more than {config.MAX_TOOL_CALLS} tool calls needed"
+            return {**update, "escalation_reason": reason}
+        return {**update, "tool_calls_count": total}
+    if state.get("intent") == "question":
+        return update
+    conclusion = _hypotheses(state, [*state["messages"], response])
+    return {**update, **conclusion, "llm_calls": 1 + conclusion["llm_calls"]}
+
+
+def diagnose_tools(state: AgentState) -> dict:
+    """Run the tool calls of the last LLM message; record the results as evidence.
+
+    A tool error caused by its input (unknown machine, bad date...) goes back to the LLM
+    as the tool's answer; a missing index (FileNotFoundError) stops the run.
+    """
     message = state["messages"][-1]
-
-    if not (isinstance(message, AIMessage) and getattr(message, "tool_calls", None)):
-        return {}
-
-    results = []
-    evidence_entries = []
-
-    for tc in message.tool_calls:
-        tool = tools.get(tc["name"])
-        if not tool:
-            results.append(ToolMessage(
-                tool_call_id=tc["id"],
-                content=f"Unknown tool: {tc['name']}"
-            ))
+    results: list[BaseMessage] = []
+    records: list[dict] = []
+    for call in message.tool_calls:
+        tool = TOOLS_BY_NAME.get(call["name"])
+        if tool is None:
+            content = f"Error: unknown tool {call['name']}. Available: {sorted(TOOLS_BY_NAME)}."
+            results.append(ToolMessage(content, tool_call_id=call["id"]))
             continue
         try:
-            result = tool.invoke(tc.get("args", {}))
-            # Serialize to JSON, truncate per-chunk to avoid context overflow
-            content = compact_result(result)
-            results.append(ToolMessage(
-                tool_call_id=tc["id"],
-                content=content
-            ))
+            result = tool.invoke(call["args"])
+        except _TOOL_INPUT_ERRORS as error:
+            results.append(ToolMessage(f"Error: {error}", tool_call_id=call["id"]))
+            continue
+        results.append(ToolMessage(compact_result(result), tool_call_id=call["id"]))
+        records += ev.evidence_records(call["name"], call["args"], result)
+    log = [{"name": call["name"], "args": call["args"]} for call in message.tool_calls]
+    return {"messages": results, "evidence": records, "tool_log": log}
 
-            tool_name = tc["name"]
-            args = tc.get("args", {})
-            if tool_name == "search_manual":
-                for chunk in result:
-                    evidence_entries.append({
-                        "source": "manual",
-                        "wp": chunk.get("wp"),
-                        "page": chunk.get("page"),
-                        "chunk_id": chunk.get("chunk_id"),
-                        "pages": chunk.get("pages", []),
-                        "text": chunk.get("text", "")[:700],
-                        "query": args.get("query", ""),
-                    })
-            elif tool_name == "lookup_fault_table":
-                for step in result:
-                    evidence_entries.append({
-                        "source": "fault_table",
-                        "symptom_id": step.get("symptom_id"),
-                        "step": step.get("step"),
-                        "wp": step.get("wp"),
-                        "page": step.get("page"),
-                        "test_or_inspection": step.get("test_or_inspection"),
-                        "corrective_action": step.get("corrective_action"),
-                        "cause": step.get("cause"),
-                        "parts": step.get("parts", []),
-                    })
-            elif tool_name == "query_incidents":
-                for inc in result:
-                    evidence_entries.append({
-                        "source": "incidents",
-                        "incident_id": inc.get("incident_id"),
-                        "date": inc.get("date"),
-                        "asset_id": inc.get("asset_id"),
-                        "symptom_id": inc.get("symptom_id"),
-                        "cause": inc.get("cause"),
-                        "action": inc.get("action"),
-                    })
-            elif tool_name == "asset_stats":
-                evidence_entries.append({
-                    "source": "asset_stats",
-                    "asset_id": args.get("asset_id"),
-                    "mtbf_days": result.get("mtbf_days"),
-                    "mttr_hours": result.get("mttr_hours"),
-                    "failures_last_window": result.get("failures_last_window"),
-                    "repeat_failure": result.get("repeat_failure"),
-                    "open_incidents": result.get("open_incidents", []),
-                })
-        except Exception as e:
-            results.append(ToolMessage(
-                tool_call_id=tc["id"],
-                content=f"Error: {e!s}"
-            ))
 
+def planner(state: AgentState) -> dict:
+    """Build the candidate steps from the fault table; the LLM orders, selects and annotates.
+
+    The LLM never writes a manual reference or a part: unknown or repeated step numbers
+    are dropped, and the order of the hypotheses is used if its answer is unusable.
+    """
+    steps = {step["step"]: step for step in lookup_fault_table(state["symptom_id"])}
+    messages = [SystemMessage(_planner_prompt(state, steps)), HumanMessage("Write the plan.")]
+    decision, calls = _structured(PlanDecision, messages)
+    order = _valid_order(decision.order if decision else [], steps)
+    order = order or _hypothesis_order(state, steps)
+    notes = {note.step: note.note for note in decision.notes} if decision else {}
+    plan = [
+        _plan_step(rank, steps[number], notes.get(number, ""))
+        for rank, number in enumerate(order, start=1)
+    ]
+    plan_notes = decision.plan_notes if decision else "Default order: most likely cause first."
     return {
-        "messages": results,
-        "evidence": evidence_entries,
-        "tool_log": [{"name": tc["name"], "args": tc.get("args", {})} for tc in message.tool_calls],
-    }
-
-# ---------------------------------------------------------------------------
-# Node 4: planner
-# ---------------------------------------------------------------------------
-def planner(state: AgentState) -> dict[str, Any]:
-    asset_id = state.get("asset_id", "unknown")
-    equipment = state.get("equipment", "unknown")
-    symptom = state.get("symptom", "")
-    symptom_id = state.get("symptom_id")
-    hypotheses = state.get("hypotheses", [])
-    supervisor_comment = state.get("supervisor_comment", "")
-
-    # Build steps from lookup_fault_table in CODE — LLM only orders/prioritizes
-    plan_steps = []
-    if symptom_id is not None:
-        from industrial_maintenance_assistant.data_tools.tools import lookup_fault_table
-        fault_steps = lookup_fault_table(symptom_id=symptom_id)
-        for fs in fault_steps:
-            plan_steps.append({
-                "step": fs.get("step", 0),
-                "action": fs.get("corrective_action", ""),
-                "wp": fs.get("wp", ""),
-                "page": fs.get("page", 0),
-                "parts": fs.get("parts", []),
-                "cause": fs.get("cause", ""),
-                "test_or_inspection": fs.get("test_or_inspection", ""),
-                "safety_warnings": [],
-            })
-
-    # Order by hypothesis step numbers first (most probable cause first)
-    hyp_steps = [h.get("step") for h in hypotheses if h.get("step") is not None]
-    by_step = {s["step"]: s for s in plan_steps}
-    ordered = [by_step[i] for i in dict.fromkeys(hyp_steps) if i in by_step]
-    ordered += [s for s in plan_steps if s not in ordered]
-
-    # Final plan: order determined in code (no LLM reordering)
-    final_plan = []
-    seen = set()
-    for s in ordered:
-        final_plan.append({
-            "step": len(final_plan) + 1,
-            "action": s.get("action", ""),
-            "wp": s.get("wp", ""),
-            "page": s.get("page", 0),
-            "parts": s.get("parts", []),
-            "cause": s.get("cause", ""),
-            "test_or_inspection": s.get("test_or_inspection", ""),
-            "safety_warnings": [],
-        })
-        seen.add(s["step"])
-
-    return {
-        "plan": final_plan,
+        "plan": plan,
+        "plan_notes": plan_notes,
         "current_step": 0,
         "validation_errors": [],
-        "messages": [],
+        "llm_calls": calls,
     }
 
 
-# ---------------------------------------------------------------------------
-# Node 5: executor
-# ---------------------------------------------------------------------------
-def executor(state: AgentState) -> dict[str, Any]:
+def executor(state: AgentState) -> dict:
+    """Prepare the next plan step: parts, who does it, safety warnings; MTTR and priority once."""
+    plan = [dict(step) for step in state["plan"]]
+    index = state.get("current_step", 0)
+    step = plan[index]
+    parts = step.get("parts", [])
+    step["parts_status"] = check_parts(parts) if parts else []
+    missing = any(not part["in_stock"] for part in step["parts_status"])
+    step["status"] = AWAITING_PART if missing else READY
+    step["done_by"] = DONE_BY.get(step.get("level", OPERATOR), DONE_BY[OPERATOR])
+    step["safety_warnings"] = _warnings_for(step)
+    update = {"plan": plan, "current_step": index + 1}
+    if index == 0 and state.get("asset_id"):
+        stats = asset_stats(state["asset_id"])
+        priority, reason = priority_for(stats)
+        update |= {
+            "estimated_mttr_h": stats["mttr_hours"],
+            "priority": priority,
+            "priority_reason": reason,
+        }
+    return update
+
+
+def validate(state: AgentState) -> dict:
+    """Check every step: a real manual page, parts checked, safety warnings carried over.
+
+    After MAX_REVISIONS invalid plans the run is handed off.
+    """
     plan = state.get("plan", [])
-    step_idx = state.get("current_step", 0)
-
-    if step_idx >= len(plan):
-        return {}
-
-    # Enrich all steps once (idempotent) — not per step
-    from industrial_maintenance_assistant.data_tools.tools import check_parts, asset_stats
-    new_plan = []
-    for i, step in enumerate(plan):
-        new_step = dict(step)
-        parts = step.get("parts", [])
-        new_step["parts_status"] = check_parts(parts) if parts else []
-        new_step["all_parts_in_stock"] = all(p.get("in_stock") for p in new_step["parts_status"])
-        new_plan.append(new_step)
-
-    mttr = None
-    if state.get("asset_id"):
-        mttr = asset_stats(state["asset_id"]).get("mttr_hours") or 0
-    for s in new_plan:
-        s["estimated_mttr_h"] = mttr
-
-    return {
-        "plan": new_plan,
-        "current_step": step_idx + 1,
-        "estimated_mttr_h": mttr,
-    }
+    errors = [] if plan else ["Empty plan: no step to carry out."]
+    pages = _pages_by_wp()
+    for number, step in enumerate(plan, start=1):
+        wp, page = step.get("wp"), step.get("page")
+        if page not in pages.get(wp, set()):
+            errors.append(f"Step {number}: WP {wp} p. {page} is not in the manual.")
+        if len(step.get("parts_status", [])) != len(step.get("parts", [])):
+            errors.append(f"Step {number}: parts not checked.")
+        if not set(_warnings_for(step)) <= set(step.get("safety_warnings", [])):
+            errors.append(f"Step {number}: safety warnings of the manual missing.")
+    revisions = state.get("revision_count", 0) + (1 if errors else 0)
+    update = {"validation_errors": errors, "revision_count": revisions}
+    if errors and revisions > config.MAX_REVISIONS:
+        reason = f"Plan invalid after {config.MAX_REVISIONS} revisions: {'; '.join(errors)}"
+        return {**update, "escalation_reason": reason}
+    return update
 
 
-# ---------------------------------------------------------------------------
-# Node 6: validate
-# ---------------------------------------------------------------------------
-def validate(state: AgentState) -> dict[str, Any]:
-    errors = []
-    plan = state.get("plan", [])
+def human_approval(state: AgentState) -> dict:
+    """Pause for the supervisor (interrupt) and record the decision.
 
-    if not plan:
-        errors.append("Empty plan: no steps defined")
-
-    # Enrich steps with parts_status and MTTR (same as executor) so edited plans pass
-    from industrial_maintenance_assistant.data_tools.tools import check_parts, asset_stats
-    new_plan = []
-    for i, step in enumerate(plan):
-        new_step = dict(step)
-        parts = step.get("parts", [])
-        new_step["parts_status"] = check_parts(parts) if parts else []
-        new_step["all_parts_in_stock"] = all(p.get("in_stock") for p in new_step["parts_status"])
-        new_plan.append(new_step)
-
-    mttr = None
-    if state.get("asset_id"):
-        mttr = asset_stats(state["asset_id"]).get("mttr_hours") or 0
-    for s in new_plan:
-        s["estimated_mttr_h"] = mttr
-
-    for i, step in enumerate(new_plan):
-        wp = step.get("wp", "")
-        page = step.get("page", 0)
-        if not wp:
-            errors.append(f"Step {i+1}: missing WP")
-        elif not page:
-            errors.append(f"Step {i+1}: missing page")
-
-        # safety_warnings are informational, not blocking
-        parts_status = step.get("parts_status", [])
-        if not parts_status and step.get("parts"):
-            errors.append(f"Step {i+1}: parts not checked ({step.get('parts')})")
-
-    rv = state.get("revision_count", 0)
-    if errors and rv >= MAX_REVISIONS:
-        return {
-            "validation_errors": errors,
-            "escalation_reason": f"Plan invalid after {MAX_REVISIONS} revisions: {'; '.join(errors)}",
+    Approve, edit (the edited plan is prepared and validated again), reject with a
+    comment (the plan is revised; MAX_REVISIONS rejections end the run) or cancel.
+    An unknown decision counts as cancel.
+    """
+    decision = interrupt(
+        {
+            "asset_id": state.get("asset_id"),
+            "symptom": state.get("symptom"),
+            "hypotheses": state.get("hypotheses", []),
+            "plan": state.get("plan", []),
+            "plan_notes": state.get("plan_notes", ""),
+            "priority": state.get("priority"),
+            "priority_reason": state.get("priority_reason"),
+            "estimated_mttr_h": state.get("estimated_mttr_h"),
+            "validation_errors": state.get("validation_errors", []),
+            "question": "Approve, edit, reject (with a comment) or cancel this plan?",
         }
-    return {
-        "validation_errors": errors,
-        "revision_count": rv + (1 if errors else 0),
-        "plan": new_plan,
-        "estimated_mttr_h": mttr,
-    }
-
-# ---------------------------------------------------------------------------
-# Node 7: human_approval
-# ---------------------------------------------------------------------------
-def human_approval(state: AgentState) -> dict[str, Any]:
-    decision = interrupt({
-        "asset_id": state.get("asset_id"),
-        "symptom": state.get("symptom"),
-        "plan": state.get("plan"),
-        "evidence": state.get("evidence", []),
-        "message": "Approve before creating work order?",
-    })
-
-    kind = decision.get("decision")
-    if kind == "edit":
-        return {
-            "approval": kind,
-            "plan": decision.get("edits") or state.get("plan", []),
-            "current_step": 0,
-            "revision_count": 0,
-            "supervisor_comment": decision.get("comment", ""),
-            "plan_notes": decision.get("comment", ""),
-        }
-    if kind == "reject":
-        reject_count = state.get("reject_count", 0) + 1
-        update = {
-            "approval": kind,
-            "supervisor_comment": decision.get("comment", ""),
-            "reject_count": reject_count,
-            "plan_notes": decision.get("comment", ""),
-        }
-        if reject_count >= 2:
-            update["escalation_reason"] = "Plan rejected twice by supervisor"
-        return update
-    return {
+    )
+    kind = decision.get("decision") if decision.get("decision") in DECISIONS else "cancel"
+    update = {
         "approval": kind,
         "approver": decision.get("approver", ""),
+        "supervisor_comment": decision.get("comment", ""),
     }
+    if kind == "edit":
+        update |= {"plan": decision.get("edits") or state["plan"], "current_step": 0}
+    if kind == "reject":
+        rejections = state.get("reject_count", 0) + 1
+        update["reject_count"] = rejections
+        if rejections >= config.MAX_REVISIONS:
+            update["escalation_reason"] = f"Plan rejected {rejections} times by the supervisor"
+    return update
 
 
-# ---------------------------------------------------------------------------
-# Node 8: create_work_order
-# ---------------------------------------------------------------------------
-def create_work_order(state: AgentState) -> dict[str, Any]:
+def create_work_order(state: AgentState) -> dict:
+    """Write the approved work order (Markdown + runtime row). Reachable only after approval."""
     if state.get("approval") != "approve":
-        return {
-            "escalation_reason": "Work order creation refused: approval not granted",
-        }
+        return {"escalation_reason": "Work order refused: the plan was not approved"}
+    return {"work_order_id": save_work_order(state)}
 
-    wo_id = save_work_order(state)
-    return {
-        "work_order_id": wo_id,
+
+def handoff_to_expert(state: AgentState) -> dict:
+    """Safe exit without a work order; the reason stays in the state for respond."""
+    return {"escalation_reason": state.get("escalation_reason") or "No sufficient evidence found"}
+
+
+def respond(state: AgentState) -> dict:
+    """Write the final answer: templates for hand-offs, cancellations, questions; LLM otherwise."""
+    if state.get("escalation_reason"):
+        return {"final_answer": _handoff_answer(state)}
+    if state.get("intent") == "question":
+        return {"final_answer": _question_answer(state)}
+    if not state.get("work_order_id"):
+        return {"final_answer": _cancelled_answer(state)}
+    facts = {
+        "machine": state.get("asset_id"),
+        "symptom": state.get("symptom"),
+        "hypotheses": state.get("hypotheses"),
+        "plan": [_step_summary(step) for step in state.get("plan", [])],
+        "work_order": state.get("work_order_id"),
+        "priority": f"{state.get('priority')}: {state.get('priority_reason')}",
+        "estimated_mttr_h": state.get("estimated_mttr_h"),
+        "plan_notes": state.get("plan_notes"),
     }
+    response = get_llm().invoke(
+        [
+            SystemMessage(RESPOND_PROMPT.format(facts=json.dumps(facts, ensure_ascii=False))),
+            HumanMessage(state["request"]),
+        ]
+    )
+    return {"final_answer": response.content, "llm_calls": 1}
 
 
-# ---------------------------------------------------------------------------
-# Node 9: handoff_to_expert
-# ---------------------------------------------------------------------------
-def handoff_to_expert(state: AgentState) -> dict[str, Any]:
-    return {
-        "escalation_reason": state.get("escalation_reason") or "No sufficient evidence found",
-    }
+def _structured(
+    schema: type[BaseModel], messages: list[BaseMessage]
+) -> tuple[BaseModel | None, int]:
+    """Ask for a structured answer; retry once with the parser error (§5.3).
 
-
-# ---------------------------------------------------------------------------
-# Node 10: respond
-# ---------------------------------------------------------------------------
-def respond(state: AgentState) -> dict[str, Any]:
-    escalation = state.get("escalation_reason")
-    approval = state.get("approval")
-
-    if escalation:
-        # Gabarit en code pour handoff
-        final = (
-            f"**Maintenance Assistant — Escalation to Expert**\n\n"
-            f"Asset: {state.get('asset_id') or 'unknown'}\n"
-            f"Symptom: {state.get('symptom') or 'unknown'}\n"
-            f"Reason: {escalation}\n"
-            f"No work order was created.\n"
+    Returns:
+        The parsed answer (None after two failures) and the number of LLM calls made.
+    """
+    llm = get_llm().with_structured_output(schema)
+    try:
+        return llm.invoke(messages), 1
+    except _STRUCTURED_ERRORS as error:
+        retry = HumanMessage(
+            f"Your answer was invalid ({error}). Answer again with the JSON asked."
         )
-    elif approval != "approve":
-        # Annulation ou rejet
-        final = (
-            f"**Maintenance Assistant — Cancelled**\n\n"
-            f"Asset: {state.get('asset_id') or 'unknown'}\n"
-            f"Symptom: {state.get('symptom') or 'unknown'}\n"
-            f"The intervention was cancelled. No work order was created.\n"
+        try:
+            return llm.invoke([*messages, retry]), 2
+        except _STRUCTURED_ERRORS:
+            return None, 2
+
+
+def _intake_problem(
+    decision: IntakeDecision, asset: dict | None, symptom_id: int | None
+) -> str | None:
+    """Reason to hand off after intake, or None when the run can go on."""
+    if decision.intent == "other":
+        return "Out of scope: not a malfunction or a question about the fleet or the manual"
+    if decision.intent == "question":
+        return None
+    if asset is None:
+        named = f" ({decision.asset_id!r} is not GEN-01 to GEN-06)" if decision.asset_id else ""
+        return f"Insufficient information: no known machine in the request{named}"
+    if symptom_id is None:
+        return "Symptom not in the manual: no troubleshooting procedure matches the description"
+    return None
+
+
+def _investigation_prompt(state: AgentState) -> str:
+    """System prompt of diagnose_agent: diagnosis or question mode."""
+    if state.get("intent") == "question":
+        return ANSWER_PROMPT.format(
+            as_of=config.AS_OF_DATE,
+            asset_id=state.get("asset_id") or "none",
+            max_tool_calls=config.MAX_TOOL_CALLS,
         )
-    else:
-        # Cas nominal : résumé d'état pour le LLM (pas toute la liste evidence)
-        evidence_summary = []
-        for e in state.get("evidence", [])[:5]:
-            if e.get("source") == "manual":
-                evidence_summary.append(f"WP {e.get('wp')} p.{e.get('page')}: {e.get('text', '')[:100]}")
-            elif e.get("source") == "incidents":
-                evidence_summary.append(f"Incident {e.get('incident_id')} ({e.get('date')}): {e.get('cause', 'n/a')}")
-            elif e.get("source") == "asset_stats":
-                evidence_summary.append(f"Stats: MTBF={e.get('mtbf_days')}d, MTTR={e.get('mttr_hours')}h")
+    return DIAGNOSE_PROMPT.format(
+        as_of=config.AS_OF_DATE,
+        asset_id=state.get("asset_id"),
+        equipment=state.get("equipment"),
+        symptom_id=state.get("symptom_id"),
+        symptom=state.get("symptom"),
+        context=state.get("context") or "none",
+        max_tool_calls=config.MAX_TOOL_CALLS,
+    )
 
-        response = get_llm().invoke([
-            SystemMessage(content=RESPOND_PROMPT.format(
-                asset_id=state.get("asset_id") or "unknown",
-                symptom=state.get("symptom") or "unknown",
-                diagnosis_status=state.get("diagnosis_status") or "unknown",
-                hypotheses=state.get("hypotheses") or [],
-                plan=state.get("plan") or [],
-                evidence="; ".join(evidence_summary) if evidence_summary else "none",
-                work_order_id=state.get("work_order_id") or "none",
-                escalation_reason=state.get("escalation_reason") or "none",
-            ))
-        ])
-        final = response.content
 
+def _hypotheses(state: AgentState, messages: list[BaseMessage]) -> dict:
+    """Turn the investigation into checked hypotheses, or hand off when none is valid."""
+    symptom_id = state["symptom_id"]
+    steps = lookup_fault_table(symptom_id)
+    signals = ev.history_signals(state.get("evidence", []), symptom_id, steps)
+    prompt = HYPOTHESES_PROMPT.format(
+        max_hypotheses=config.MAX_HYPOTHESES,
+        symptom_id=symptom_id,
+        steps="\n".join(
+            f"- step {s['step']}: {s['cause']} ({s['test_or_inspection']})" for s in steps
+        ),
+        signals="\n".join(f"- {signal}" for signal in signals) or "- none",
+    )
+    decision, calls = _structured(DiagnosisDecision, [*messages, HumanMessage(prompt)])
+    update = {"llm_calls": calls}
+    if decision is None:
+        return {**update, "escalation_reason": "Invalid structured output in the diagnosis"}
+    by_step = {step["step"]: step for step in steps}
+    unique: dict[int, dict] = {}
+    for h in decision.hypotheses:
+        if h.step in by_step and h.step not in unique:
+            unique[h.step] = {
+                "step": h.step,
+                "cause": by_step[h.step]["cause"],
+                "level": by_step[h.step]["level"],
+                "confidence": round(min(max(h.confidence, 0.0), 1.0), 2),
+                "evidence": h.evidence,
+            }
+    ranked = sorted(unique.values(), key=lambda h: -h["confidence"])[: config.MAX_HYPOTHESES]
+    if not ranked:
+        return {**update, "escalation_reason": "No evidence: no hypothesis matches the fault table"}
+    return {**update, "hypotheses": ranked, "diagnosis_status": decision.diagnosis_status}
+
+
+def _planner_prompt(state: AgentState, steps: dict[int, dict]) -> str:
+    """System prompt of the planner, with the candidate steps and the stock of their parts."""
+    lines = [
+        f"- step {number}: {step['test_or_inspection']} -> {step['corrective_action']} "
+        f"(cause: {step['cause']}; done by: {DONE_BY[step['level']]}; "
+        f"parts: {_stock_text(step['parts'])})"
+        for number, step in steps.items()
+    ]
+    hypotheses = "\n".join(
+        f"- step {h['step']} ({h['cause']}), confidence {h['confidence']}"
+        for h in state.get("hypotheses", [])
+    )
+    return PLANNER_PROMPT.format(
+        asset_id=state.get("asset_id"),
+        symptom=state.get("symptom"),
+        steps="\n".join(lines),
+        hypotheses=hypotheses or "- none",
+        comment=state.get("supervisor_comment") or "none",
+        errors="; ".join(state.get("validation_errors", [])) or "none",
+    )
+
+
+def _stock_text(parts: list[str]) -> str:
+    """Stock of the parts of a step, in words, for the planner."""
+    if not parts:
+        return "none"
+    return "; ".join(
+        f"{p['item']} in stock"
+        if p["in_stock"]
+        else f"{p['item']} out of stock (lead time {p['lead_time_days']} days)"
+        for p in check_parts(parts)
+    )
+
+
+def _valid_order(order: list[int], steps: dict[int, dict]) -> list[int]:
+    """Keep the known step numbers of the LLM's order, without repeats."""
+    return list(dict.fromkeys(number for number in order if number in steps))
+
+
+def _hypothesis_order(state: AgentState, steps: dict[int, dict]) -> list[int]:
+    """Default order: the hypotheses first, then the other steps of the fault table."""
+    first = [h["step"] for h in state.get("hypotheses", []) if h["step"] in steps]
+    return list(dict.fromkeys([*first, *steps]))
+
+
+def _plan_step(rank: int, step: dict, note: str) -> dict:
+    """A plan step copied from the fault table (the executor adds parts status and warnings)."""
     return {
-        "final_answer": final,
-        "messages": [],
+        "step": rank,
+        "fault_step": step["step"],
+        "test_or_inspection": step["test_or_inspection"],
+        "action": step["corrective_action"],
+        "cause": step["cause"],
+        "level": step["level"],
+        "parts": step["parts"],
+        "wp": step["wp"],
+        "page": step["page"],
+        "note": note,
     }
+
+
+def _warnings_for(step: dict) -> list[str]:
+    """Safety warnings of the work packages a step refers to ("refer to WP 0015")."""
+    text = f"{step.get('test_or_inspection', '')} {step.get('action', '')}"
+    warnings = []
+    for wp in dict.fromkeys(_WP_REFERENCE.findall(text)):
+        warnings += manual_warnings(wp)[: config.MAX_WARNINGS_PER_STEP]
+    return list(dict.fromkeys(warnings))
+
+
+def _pages_by_wp() -> dict[str, set[int]]:
+    """Pages of each work package, from the chunks of the manual."""
+    pages: dict[str, set[int]] = {}
+    for chunk in load_chunks().values():
+        pages.setdefault(chunk["wp"], set()).update(chunk["pages"])
+    return pages
+
+
+def _step_summary(step: dict) -> dict:
+    """The fields of a plan step the final answer needs."""
+    keys = ("step", "action", "cause", "done_by", "status", "wp", "page", "note")
+    return {key: step.get(key) for key in keys}
+
+
+def _handoff_answer(state: AgentState) -> str:
+    """Template of a hand-off: the reason and what was checked."""
+    checked = [f"{call['name']}({json.dumps(call['args'])})" for call in state.get("tool_log", [])]
+    return "\n".join(
+        [
+            "Escalated to an expert: no work order was created.",
+            f"Machine: {state.get('asset_id') or 'unknown'}",
+            f"Request: {state.get('request')}",
+            f"Reason: {state.get('escalation_reason')}",
+            f"Checked: {', '.join(checked) or 'nothing (stopped at intake)'}",
+        ]
+    )
+
+
+def _question_answer(state: AgentState) -> str:
+    """The LLM's answer to a question, followed by the sources found by the tools."""
+    last = state["messages"][-1]
+    answer = last.content if isinstance(last, AIMessage) else ""
+    cited = ev.sources(state.get("evidence", []))[:MAX_SOURCES]
+    return answer + ("\n\nSources: " + "; ".join(cited) if cited else "")
+
+
+def _cancelled_answer(state: AgentState) -> str:
+    """Template of a cancelled run."""
+    return (
+        f"Cancelled by the supervisor: no work order was created for {state.get('asset_id')} "
+        f"({state.get('symptom')})."
+    )
