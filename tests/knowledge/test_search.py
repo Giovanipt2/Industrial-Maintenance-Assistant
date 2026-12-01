@@ -2,8 +2,8 @@
 
 import pytest
 
-from knowledge.index import tokenize
-from knowledge.search import (
+from industrial_maintenance_assistant.knowledge.index import tokenize
+from industrial_maintenance_assistant.knowledge.search import (
     _reciprocal_rank_fusion,
     search_manual,
 )

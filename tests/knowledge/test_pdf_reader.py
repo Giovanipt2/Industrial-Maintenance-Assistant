@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from knowledge.pdf_reader import (
+from industrial_maintenance_assistant.knowledge.pdf_reader import (
     PageText,
     clean_page_text,
     read_manual,

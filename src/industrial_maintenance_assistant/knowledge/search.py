@@ -9,8 +9,8 @@ from typing import TypedDict
 
 import pymupdf
 
-import config
-from knowledge.index import load_chunks, rank_bm25, rank_vector
+from industrial_maintenance_assistant import config
+from industrial_maintenance_assistant.knowledge.index import load_chunks, rank_bm25, rank_vector
 
 RENDER_DPI = 110
 MAX_K = 10

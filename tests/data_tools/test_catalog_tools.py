@@ -2,7 +2,7 @@
 
 import pytest
 
-from data_tools.tools import (
+from industrial_maintenance_assistant.data_tools.tools import (
     check_parts,
     get_asset,
     lookup_fault_table,

@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pymupdf
 
-import config
+from industrial_maintenance_assistant import config
 
 MANUAL_ID = "TM 9-6115-642-10"
 BANNER = "OPERATOR MAINTENANCE"
