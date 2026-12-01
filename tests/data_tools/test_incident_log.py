@@ -11,9 +11,9 @@ from datetime import timedelta
 import pandas as pd
 import pytest
 
-import config
-from data_tools.database import INCIDENT_COLUMNS
-from data_tools.store import (
+from industrial_maintenance_assistant import config
+from industrial_maintenance_assistant.data_tools.database import INCIDENT_COLUMNS
+from industrial_maintenance_assistant.data_tools.store import (
     connect_incidents,
     load_assets,
     load_faults,

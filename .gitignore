@@ -13,13 +13,20 @@ CLAUDE.md
 # Virtual environments
 .venv
 
-# Agent checkpoints
-data/checkpoints.sqlite*
-data/runtime/
-work_orders/*.md
-
-# Environment
+# Secrets
 .env
 
-# Generated aggregate files
-src/all.txt
+# Generated data
+data/index/
+data/runtime/
+data/processed/*_draft.csv
+
+# Work orders written by the agent at run time
+work_orders/*.md
+
+# Tool caches
+.pytest_cache/
+.ruff_cache/
+
+# Personal editor settings
+.vscode/

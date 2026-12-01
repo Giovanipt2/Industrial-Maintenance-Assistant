@@ -1,20 +1,34 @@
-"""Contract functions of the knowledge layer: manual search and page rendering.
+"""Contract functions of the knowledge layer: manual search, page rendering, warnings.
 
 search_manual is an LLM tool of the agent (diagnose_agent); render_page feeds the
-evidence cards of the Streamlit UI.
+evidence cards of the Streamlit UI; manual_warnings gives the agent's plan steps the
+safety warnings of the work packages they refer to.
 """
 
+import re
 from collections import defaultdict
 from typing import TypedDict
 
 import pymupdf
 
-import config
-from knowledge.index import load_chunks, rank_bm25, rank_vector
+from industrial_maintenance_assistant import config
+from industrial_maintenance_assistant.knowledge.index import load_chunks, rank_bm25, rank_vector
 
 RENDER_DPI = 110
 MAX_K = 10
 SCORE_DECIMALS = 4
+_ADMONITIONS = ("WARNING", "CAUTION")
+# A warning ends at a heading, a step number, a figure caption or a short Title Case subtitle.
+_WARNING_END = re.compile(
+    r"[A-Z][A-Z ,:;/&()'.\-–]*|\d+\.|Figure .*|[A-Z][a-z]+(?: [A-Z][a-z]+){0,3}"
+)
+# The last sentence of a warning states a consequence with a modal verb ("... could result
+# in injury"); in the PMCS tables the next cell's text runs on after it ("Inspect for damage").
+_CONSEQUENCE = re.compile(
+    r"\b(injury|death|damage|burns|electrocution|hearing|explosion)\b", re.IGNORECASE
+)
+_MODAL = re.compile(r"\b(could|can|will|may|must)\b", re.IGNORECASE)
+_SENTENCE = re.compile(r"[^.]+\.")
 
 
 class ManualChunk(TypedDict):
@@ -106,3 +120,53 @@ def _reciprocal_rank_fusion(*rankings: list[tuple[str, int]]) -> list[tuple[str,
         for chunk_id, rank in ranking:
             scores[chunk_id] += 1 / (config.RRF_K + rank)
     return sorted(scores.items(), key=lambda item: (-item[1], item[0]))
+
+
+def manual_warnings(wp: str) -> list[str]:
+    """Collect the WARNING and CAUTION texts of one work package, in reading order.
+
+    Read from the chunks of the manual, without duplicates. Not an LLM tool: the agent
+    attaches these texts to the plan steps that refer to the work package.
+
+    Args:
+        wp: Work package number, 4 digits (e.g. "0015").
+
+    Returns:
+        Texts such as "WARNING: Cooling system operates at high temperatures. ...";
+        empty if the work package has no warning.
+    """
+    found: list[str] = []
+    for chunk in load_chunks().values():
+        if chunk["wp"] != wp:
+            continue
+        for warning in _admonitions(chunk["text"].split("\n")[1:]):
+            if warning not in found:
+                found.append(warning)
+    return found
+
+
+def _admonitions(lines: list[str]) -> list[str]:
+    """Return "KIND: text" for each WARNING or CAUTION block among the lines of a chunk."""
+    blocks = []
+    for i, line in enumerate(lines):
+        if line not in _ADMONITIONS:
+            continue
+        body = []
+        for following in lines[i + 1 :]:
+            if _WARNING_END.fullmatch(following):
+                break
+            body.append(following)
+        text = _up_to_consequence(" ".join(body))
+        if text:
+            blocks.append(f"{line}: {text}")
+    return blocks
+
+
+def _up_to_consequence(text: str) -> str:
+    """Keep the text up to its last sentence that states a consequence ("could result in...")."""
+    sentences = [sentence.strip() for sentence in _SENTENCE.findall(text)]
+    warning_like = [
+        i for i, s in enumerate(sentences) if _CONSEQUENCE.search(s) and _MODAL.search(s)
+    ]
+    last = max(warning_like, default=None)
+    return " ".join(sentences[: last + 1]) if last is not None else text.strip()

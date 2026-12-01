@@ -70,3 +70,16 @@ Person 4 consolidates these entries into `AI_USAGE.md`.
 - AI produced: `scripts/export_history_facts.py` and `data/eval/history_facts.json` (13 facts computed with pandas directly from `incidents.csv`, `verified: false`, plus 5 planted patterns with their incident ids and the behaviour expected from the agent; a regenerated fact keeps its `verified` flag if its answer did not change), `docs/data_layer.md` (data files, setup and rebuild commands, how Person 3 uses the functions as tools, known limitations), links to it in README and Project_Definition.
 - Checks: the 13 facts agree with `query_incidents` / `asset_stats` (two independent computations); retrieval with the verified gold set: hybrid hit@3 83 % (BM25 58 %, vector 75 %), MRR 0.696; symptom matching top-1 36/43, top-3 43/43; the generator and `--db-only` reproduce the committed CSV and database byte for byte; 103 tests pass; ruff clean.
 - Checked or changed by the user: TODO (user)
+
+## 2026-12-01 — Restoring the data layer after the agent merge
+- Tool: Claude Code (Claude Opus 5.5)
+- Asked for: pull the agent work merged on `main` (20 commits, 28–29 Nov), review it against the plan and keep only the agent code; restore everything else to the reviewed data layer.
+- AI found: the merge had replaced the checked data files (`faults.csv`, `incidents.csv`, `inventory.csv`, `assets.csv`, `incidents.db`) with earlier placeholder versions (invented troubleshooting steps, pages like "9-4"), replaced `data_tools/tools.py` and `generate_incidents.py`, moved `knowledge/` and `data_tools/` out of the package, removed `.gitignore` rules and committed generated files; 48 tests failed and 21 errored.
+- AI produced: every non-agent file restored from the last reviewed commit (`a4ba576`), single package layout back (`industrial_maintenance_assistant.{knowledge,data_tools,agent}`), stray files removed (`all.txt`, `scripts/all.py`, `docs/AI_Usage.md`, flat `src/` modules); the agent code kept, with its imports pointed at the package and its config constants. 103 tests pass again; the agent graph compiles with its 10 nodes.
+- Checked or changed by the user: chose the single package layout and to keep only the agent code from the merge.
+
+## 2026-12-01 — Agent review, step 1: data-layer additions
+- Tool: Claude Code (Claude Opus 5.5)
+- Asked for: the data-layer additions of the agent review plan (approved by the user): who performs each fault step, the manual's safety warnings for the plan steps, and the agent's configuration constants.
+- AI produced: `level` in `lookup_fault_table` steps (contract addition); `knowledge/search.py::manual_warnings(wp)` (WARNING / CAUTION blocks read from the chunks, without duplicates; a block ends at a heading, step number, figure caption or subtitle, and is cut after its last sentence that states a consequence with a modal verb, because in the PMCS tables the next cell runs on); `config.py`: `WORK_ORDERS_DB`, `PRIORITY_MTBF_DAYS`, `MAX_HYPOTHESES`, `TOOL_RESULT_MAX_CHARS`, `MAX_WARNINGS_PER_STEP`, `OLLAMA_NUM_CTX` 16384, `LLM_REASONING = False` (user decision: the model's built-in thinking stays off so that measured quality comes from our system); 4 tests; Project_Definition §6.1, §6.2 and update note 9.
+- Checked or changed by the user: TODO (user)

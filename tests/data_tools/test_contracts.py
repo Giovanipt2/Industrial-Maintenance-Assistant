@@ -10,7 +10,7 @@ import re
 
 import pytest
 
-from data_tools.tools import (
+from industrial_maintenance_assistant.data_tools.tools import (
     asset_stats,
     check_parts,
     get_asset,
@@ -18,7 +18,7 @@ from data_tools.tools import (
     match_symptom,
     query_incidents,
 )
-from knowledge.search import render_page, search_manual
+from industrial_maintenance_assistant.knowledge.search import render_page, search_manual
 
 # Exact types (not isinstance) so that bool is not accepted as int and numpy scalars,
 # which subclass float, are rejected.
@@ -55,6 +55,7 @@ FAULT_STEP = {
     "corrective_action": STR,
     "cause": STR,
     "parts": LIST,
+    "level": STR,
     "wp": STR,
     "page": INT,
 }
@@ -165,6 +166,7 @@ def test_lookup_fault_table_contract() -> None:
         _check_record(step, FAULT_STEP)
         assert WP_PATTERN.match(step["wp"])
         assert all(type(part) in STR for part in step["parts"])
+        assert step["level"] in {"operator", "next_higher"}
     _check_json_safe(steps)
 
 
