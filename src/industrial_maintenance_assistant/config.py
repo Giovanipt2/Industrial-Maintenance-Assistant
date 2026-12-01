@@ -36,6 +36,8 @@ RUNTIME_DIR = DATA_DIR / "runtime"
 # Owned by Person 3 (agent); defined here so that nobody else edits this file later.
 CHECKPOINT_DB = RUNTIME_DIR / "checkpoints.db"
 WORK_ORDERS_DIR = PROJECT_ROOT / "work_orders"
+# Work orders created by the agent: one row each (the incident log stays read-only).
+WORK_ORDERS_DB = RUNTIME_DIR / "work_orders.db"
 
 OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
 LLM_MODEL = os.getenv("LLM_MODEL", "qwen2.5:7b")
@@ -67,10 +69,20 @@ REPEAT_FAILURE_DAYS = 90
 MAX_TOOL_CALLS = 6
 MAX_REVISIONS = 2
 RECURSION_LIMIT = 50
+MAX_HYPOTHESES = 3
+# Longest tool result (characters) given back to the LLM; longer lists are trimmed by item.
+TOOL_RESULT_MAX_CHARS = 6000
+MAX_WARNINGS_PER_STEP = 2
+# Work-order priority: "high" when the machine has an open incident or fails this often.
+PRIORITY_MTBF_DAYS = 30
 
 # Ollama generation settings
-OLLAMA_NUM_CTX = int(os.getenv("OLLAMA_NUM_CTX", "8192"))
+# Room for the system prompt and up to MAX_TOOL_CALLS tool results.
+OLLAMA_NUM_CTX = int(os.getenv("OLLAMA_NUM_CTX", "16384"))
 OLLAMA_TEMPERATURE = float(os.getenv("OLLAMA_TEMPERATURE", "0.1"))
+# The model's built-in "thinking" stays off: the quality we measure must come from our
+# prompts, tools and code checks, not from the model provider's own reasoning.
+LLM_REASONING = False
 
 # LangSmith observability
 LANGSMITH_API_KEY = os.getenv("LANGSMITH_API_KEY")

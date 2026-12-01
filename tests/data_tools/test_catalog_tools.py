@@ -50,6 +50,8 @@ def test_lookup_fault_table_symptom_11() -> None:
     assert {step["page"] for step in steps} == {77}
     assert steps[1]["parts"] == ["Antifreeze (MIL-A-46153)"]
     assert steps[0]["parts"] == []
+    # 11.1 was set to operator by hand (the operator reduces the load); 11.5 is escalated.
+    assert [step["level"] for step in steps] == ["operator"] * 4 + ["next_higher"]
 
 
 def test_fault_parts_feed_check_parts() -> None:
