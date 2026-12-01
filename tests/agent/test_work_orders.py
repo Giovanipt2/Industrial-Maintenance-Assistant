@@ -4,8 +4,6 @@ import sqlite3
 from contextlib import closing
 from pathlib import Path
 
-import pytest
-
 from industrial_maintenance_assistant import config
 from industrial_maintenance_assistant.agent.work_orders import (
     next_wo_id,
@@ -13,14 +11,6 @@ from industrial_maintenance_assistant.agent.work_orders import (
     save_work_order,
 )
 from industrial_maintenance_assistant.data_tools.tools import asset_stats
-
-
-@pytest.fixture
-def runtime(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """Send the work-order files and table to a temporary directory."""
-    monkeypatch.setattr(config, "WORK_ORDERS_DIR", tmp_path / "work_orders")
-    monkeypatch.setattr(config, "WORK_ORDERS_DB", tmp_path / "runtime" / "work_orders.db")
-    return tmp_path
 
 
 def test_priority_high_for_an_open_incident() -> None:
