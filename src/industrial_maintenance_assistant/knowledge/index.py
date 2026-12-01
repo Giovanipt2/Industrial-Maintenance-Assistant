@@ -15,8 +15,8 @@ from chromadb.errors import NotFoundError
 from langchain_ollama import OllamaEmbeddings
 from rank_bm25 import BM25Okapi
 
-import config
-from knowledge.chunking import Chunk
+from industrial_maintenance_assistant import config
+from industrial_maintenance_assistant.knowledge.chunking import Chunk
 
 BUILD_COMMAND = "uv run python scripts/build_index.py"
 EMBED_BATCH_SIZE = 16

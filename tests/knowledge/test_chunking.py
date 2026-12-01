@@ -6,9 +6,9 @@ from dataclasses import asdict
 
 import pytest
 
-import config
-from data_tools.store import load_faults
-from knowledge.chunking import (
+from industrial_maintenance_assistant import config
+from industrial_maintenance_assistant.data_tools.store import load_faults
+from industrial_maintenance_assistant.knowledge.chunking import (
     MAX_WORDS,
     MIN_WORDS,
     Chunk,
@@ -16,7 +16,7 @@ from knowledge.chunking import (
     header,
     word_count,
 )
-from knowledge.pdf_reader import read_manual
+from industrial_maintenance_assistant.knowledge.pdf_reader import read_manual
 
 
 @pytest.fixture(scope="module")

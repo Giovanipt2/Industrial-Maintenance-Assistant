@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pandas as pd
 
-import config
+from industrial_maintenance_assistant import config
 
 DB_BUILD_COMMAND = "uv run python scripts/generate_incidents.py"
 
@@ -36,7 +36,7 @@ def load_faults() -> pd.DataFrame:
     Raises:
         FileNotFoundError: If faults.csv is missing.
     """
-    return _read_csv(config.FAULTS_CSV).astype({"symptom_id": int, "step": int})
+    return _read_csv(config.FAULTS_CSV).astype({"symptom_id": int, "step": int, "page": int})
 
 
 @lru_cache(maxsize=1)

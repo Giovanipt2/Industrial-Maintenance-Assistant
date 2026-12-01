@@ -11,9 +11,9 @@ import random
 from collections import Counter
 from collections.abc import Callable
 
-import config
-from knowledge.index import load_chunks, rank_bm25, rank_vector
-from knowledge.search import MAX_K, search_manual
+from industrial_maintenance_assistant import config
+from industrial_maintenance_assistant.knowledge.index import load_chunks, rank_bm25, rank_vector
+from industrial_maintenance_assistant.knowledge.search import MAX_K, search_manual
 
 GOLD_JSONL = config.EVAL_DATA_DIR / "retrieval_gold.jsonl"
 HIT_AT = 3

@@ -81,7 +81,7 @@ class PlanOutput(BaseModel):
 def intake(state: AgentState) -> dict[str, Any]:
     request = state.get("request", "")
 
-    from data_tools.tools import match_symptom, get_asset
+    from industrial_maintenance_assistant.data_tools.tools import match_symptom, get_asset
 
     # Check asset FIRST (no cost), before embeddings
     asset_match = re.search(r'GEN[-\s#]*(\d+)', request, re.I)
@@ -263,7 +263,7 @@ def diagnose_agent(state: AgentState) -> dict[str, Any]:
     # Filter hypotheses: step must exist in fault table for this symptom
     valid_steps = set()
     if symptom_id is not None:
-        from data_tools.tools import lookup_fault_table
+        from industrial_maintenance_assistant.data_tools.tools import lookup_fault_table
         for fs in lookup_fault_table(symptom_id=symptom_id):
             valid_steps.add(fs.get("step"))
 
@@ -397,7 +397,7 @@ def planner(state: AgentState) -> dict[str, Any]:
     # Build steps from lookup_fault_table in CODE — LLM only orders/prioritizes
     plan_steps = []
     if symptom_id is not None:
-        from data_tools.tools import lookup_fault_table
+        from industrial_maintenance_assistant.data_tools.tools import lookup_fault_table
         fault_steps = lookup_fault_table(symptom_id=symptom_id)
         for fs in fault_steps:
             plan_steps.append({
@@ -452,7 +452,7 @@ def executor(state: AgentState) -> dict[str, Any]:
         return {}
 
     # Enrich all steps once (idempotent) — not per step
-    from data_tools.tools import check_parts, asset_stats
+    from industrial_maintenance_assistant.data_tools.tools import check_parts, asset_stats
     new_plan = []
     for i, step in enumerate(plan):
         new_step = dict(step)
@@ -485,7 +485,7 @@ def validate(state: AgentState) -> dict[str, Any]:
         errors.append("Empty plan: no steps defined")
 
     # Enrich steps with parts_status and MTTR (same as executor) so edited plans pass
-    from data_tools.tools import check_parts, asset_stats
+    from industrial_maintenance_assistant.data_tools.tools import check_parts, asset_stats
     new_plan = []
     for i, step in enumerate(plan):
         new_step = dict(step)
@@ -585,7 +585,7 @@ def create_work_order(state: AgentState) -> dict[str, Any]:
                 pass
 
     from contextlib import closing
-    from data_tools.tools import connect_incidents
+    from industrial_maintenance_assistant.data_tools.store import connect_incidents
     with closing(connect_incidents()) as c:
         row = c.execute("SELECT MAX(CAST(SUBSTR(wo_id, 4) AS INTEGER)) FROM incidents").fetchone()
         if row and row[0]:
@@ -615,7 +615,7 @@ def create_work_order(state: AgentState) -> dict[str, Any]:
 
     # Étape 5: ligne en base pour le WO
     from contextlib import closing
-    from data_tools.tools import connect_incidents
+    from industrial_maintenance_assistant.data_tools.store import connect_incidents
     from datetime import date
     import uuid as _uuid
     try:

@@ -9,15 +9,15 @@ import statistics
 import time
 from collections import Counter
 
-import config
-from data_tools.store import load_faults
-from knowledge.chunking import (
+from industrial_maintenance_assistant import config
+from industrial_maintenance_assistant.data_tools.store import load_faults
+from industrial_maintenance_assistant.knowledge.chunking import (
     build_chunks,
     word_count,
     write_chunks,
 )
-from knowledge.index import build_index
-from knowledge.pdf_reader import read_manual
+from industrial_maintenance_assistant.knowledge.index import build_index
+from industrial_maintenance_assistant.knowledge.pdf_reader import read_manual
 
 
 def main() -> None:

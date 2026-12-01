@@ -63,7 +63,7 @@ SYMPTOM_CANDIDATES = 3
 # Two corrective incidents of the same symptom this close count as a repeat failure.
 REPEAT_FAILURE_DAYS = 90
 
-# Agent limits (Person 3)
+# Agent limits (Person 3).
 MAX_TOOL_CALLS = 6
 MAX_REVISIONS = 2
 RECURSION_LIMIT = 50
@@ -77,13 +77,13 @@ LANGSMITH_API_KEY = os.getenv("LANGSMITH_API_KEY")
 LANGSMITH_PROJECT = os.getenv("LANGSMITH_PROJECT", "industrial-maintenance-assistant")
 LANGSMITH_TRACING = os.getenv("LANGSMITH_TRACING", "true" if LANGSMITH_API_KEY else "false")
 
-# Activer LangSmith si une clé est fournie
+# Turn LangSmith tracing on when an API key is provided.
 if LANGSMITH_API_KEY:
     os.environ["LANGSMITH_TRACING"] = "true"
     os.environ["LANGSMITH_PROJECT"] = LANGSMITH_PROJECT
     os.environ["LANGSMITH_API_KEY"] = LANGSMITH_API_KEY
 
-# Métadonnées pour retrouver les traces LangSmith
+# Metadata attached to the LangSmith traces of the agent.
 LANGSMITH_METADATA = {
     "project": "industrial-maintenance-assistant",
     "role": "P3-agent",

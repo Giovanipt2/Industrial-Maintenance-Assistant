@@ -11,8 +11,8 @@ from datetime import timedelta
 
 import pandas as pd
 
-import config
-from data_tools.store import load_faults
+from industrial_maintenance_assistant import config
+from industrial_maintenance_assistant.data_tools.store import load_faults
 
 FACTS_JSON = config.EVAL_DATA_DIR / "history_facts.json"
 AS_OF = config.AS_OF_DATE

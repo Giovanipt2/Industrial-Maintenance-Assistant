@@ -15,12 +15,12 @@ from typing import Any
 
 from langchain_core.tools import tool
 
-from data_tools.tools import lookup_fault_table, query_incidents, asset_stats
+from industrial_maintenance_assistant.data_tools.tools import lookup_fault_table, query_incidents, asset_stats
 
 
 def _get_search_manual():
     """Import search_manual lazily to avoid hard dependency on pymupdf at module load."""
-    from knowledge.search import search_manual
+    from industrial_maintenance_assistant.knowledge.search import search_manual
     return search_manual
 
 

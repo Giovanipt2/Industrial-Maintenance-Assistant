@@ -7,8 +7,8 @@ or not) and prints top-1/top-3 accuracy, the misses and a threshold table. Needs
 import argparse
 import json
 
-import config
-from data_tools.tools import rank_symptoms
+from industrial_maintenance_assistant import config
+from industrial_maintenance_assistant.data_tools.tools import rank_symptoms
 
 CALIBRATION_JSONL = config.EVAL_DATA_DIR / "symptom_match_calibration.jsonl"
 SWEEP_START, SWEEP_STOP, SWEEP_STEP = 0.48, 0.66, 0.01
