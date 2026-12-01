@@ -116,14 +116,13 @@ def build_graph() -> StateGraph:
     return builder
 
 
-def compile_graph() -> tuple[CompiledStateGraph, SqliteSaver]:
+def compile_graph() -> CompiledStateGraph:
     """Compile the graph with a SQLite checkpointer in config.CHECKPOINT_DB.
 
-    Returns:
-        The compiled graph and its checkpointer.
+    Returns the compiled graph (used by LangGraph Studio).
     """
     config.CHECKPOINT_DB.parent.mkdir(parents=True, exist_ok=True)
     # The UI and the evaluation may resume a thread from another thread of the process.
     connection = sqlite3.connect(str(config.CHECKPOINT_DB), check_same_thread=False)
     checkpointer = SqliteSaver(connection)
-    return build_graph().compile(checkpointer=checkpointer), checkpointer
+    return build_graph().compile(checkpointer=checkpointer)
