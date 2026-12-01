@@ -34,6 +34,7 @@ FAULT_STEP_KEYS = [
     "corrective_action",
     "cause",
     "parts",
+    "level",
     "wp",
     "page",
 ]
@@ -91,6 +92,8 @@ class FaultStep(TypedDict):
     """One test/inspection step of the troubleshooting procedures (a row of faults.csv).
 
     parts lists the inventory items the step usually consumes (empty if none).
+    level is "operator" when the operator does the corrective action, or "next_higher"
+    when it must be reported to the next higher maintenance level.
     """
 
     symptom_id: int
@@ -100,6 +103,7 @@ class FaultStep(TypedDict):
     corrective_action: str
     cause: str
     parts: list[str]
+    level: str
     wp: str
     page: int
 
@@ -278,7 +282,8 @@ def lookup_fault_table(
     Returns:
         Steps in order. Each has symptom_id, symptom, step, test_or_inspection,
         corrective_action, cause (short name), parts (inventory items the step
-        usually consumes; pass them to check_parts), wp and page. Empty list if
+        usually consumes; pass them to check_parts), level ("operator" or
+        "next_higher": who does the corrective action), wp and page. Empty list if
         the description matches no malfunction.
 
     Raises:

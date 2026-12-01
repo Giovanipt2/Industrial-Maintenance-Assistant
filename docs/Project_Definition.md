@@ -14,6 +14,7 @@ This document is the shared reference for the group. Read it end to end once: ev
 > 6. **Contract changes of 26 Nov, afternoon (data layer, Phase 4):** `lookup_fault_table` also returns `parts` (inventory items each step consumes, to pass to `check_parts`), and `match_symptom` now returns the **top-3 candidate malfunctions** instead of a single id: the `intake` LLM picks one of them or none. See [6.4](#64-how-intake-picks-the-symptom).
 > 7. **Contract addition (Phase 5):** `search_manual` results also carry `pages`, every PDF page the chunk covers (a chunk can start on one page and hold the answer on the next); `page` stays the first one.
 > 8. **Contract addition (Phase 7):** `asset_stats` also returns `open_incidents`, the machine's unresolved records (e.g. GEN-03's worn fan belt, replacement requested and never done), so the agent sees pending problems even when it filters `query_incidents` by symptom.
+> 9. **Contract additions (agent review, 1 Dec):** `lookup_fault_table` steps also carry `level` (operator or next higher maintenance level); new code-only helper `manual_warnings(wp)` gives the WARNING / CAUTION texts the plan steps must carry (§5.1 validate).
 
 ---
 
@@ -127,6 +128,8 @@ def search_manual(query: str, k: int = 5) -> list[dict]:
        page: first PDF page of the chunk; pages: every PDF page it covers (cite these)."""
 def render_page(page: int) -> bytes:
     """PNG of a manual page, for the UI evidence cards."""
+def manual_warnings(wp: str) -> list[str]:
+    """-> WARNING / CAUTION texts of a work package, for the plan steps (code only, not an LLM tool)."""
 
 # data_tools/tools.py  (role 2)
 def match_symptom(text: str, k: int = 3) -> list[dict]:
@@ -134,8 +137,9 @@ def match_symptom(text: str, k: int = 3) -> list[dict]:
 def get_asset(asset_id: str) -> dict | None:
     """-> {asset_id, model, location, in_service_date, operating_hours} or None."""
 def lookup_fault_table(symptom_id: int | None = None, symptom: str | None = None) -> list[dict]:
-    """-> [{symptom_id, symptom, step, test_or_inspection, corrective_action, cause, parts, wp, page}]
-       parts: inventory item names the step consumes, to pass to check_parts."""
+    """-> [{symptom_id, symptom, step, test_or_inspection, corrective_action, cause, parts, level, wp, page}]
+       parts: inventory item names the step consumes, to pass to check_parts.
+       level: "operator" or "next_higher" (who does the corrective action)."""
 def query_incidents(asset_id: str, symptom_id: int | None = None,
                     since: str | None = None, limit: int = 20) -> list[dict]:
     """-> rows of the incident log (columns of section 4), newest first."""
@@ -165,6 +169,7 @@ Rule: if a contract must change, the owner announces it in the group chat **befo
 | `check_parts` | `executor`, in code, with the `parts` of the planned steps (from `lookup_fault_table`) |
 | `match_symptom`, `get_asset` | `intake`, in code |
 | `render_page` | Streamlit |
+| `manual_warnings` | `executor`, in code (safety warnings of the plan steps) |
 | writing a work order | `create_work_order` only, after approval; **never an LLM tool** |
 
 Rules for the functions used as LLM tools:

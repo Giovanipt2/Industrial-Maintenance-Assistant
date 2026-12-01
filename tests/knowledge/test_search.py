@@ -5,6 +5,7 @@ import pytest
 from industrial_maintenance_assistant.knowledge.index import tokenize
 from industrial_maintenance_assistant.knowledge.search import (
     _reciprocal_rank_fusion,
+    manual_warnings,
     search_manual,
 )
 
@@ -45,3 +46,27 @@ def test_overheating_with_full_coolant_finds_symptom_11() -> None:
         chunk["chunk_id"] for chunk in search_manual("engine overheating, coolant is full", k=3)
     ]
     assert "wp0009-s11" in top3
+
+
+def test_manual_warnings_of_the_cooling_system() -> None:
+    assert manual_warnings("0015") == [
+        "WARNING: Cooling system operates at high temperatures. Personal injury or death from "
+        "burns or scalding could result from contact with high pressure steam and/or liquid."
+    ]
+
+
+def test_manual_warnings_keep_cautions_and_drop_duplicates() -> None:
+    warnings = manual_warnings("0013")
+    assert warnings[0] == "WARNING: Battery acid will cause burns to unprotected skin."
+    assert any(w.startswith("CAUTION: Electrolyte level must cover") for w in warnings)
+    assert len(warnings) == len(set(warnings))
+
+
+def test_manual_warnings_stop_at_the_consequence() -> None:
+    # In the PMCS table the next cell's text runs on after a warning.
+    assert not any("Inspect for" in w for w in manual_warnings("0011"))
+    assert all(w.endswith((".", "set")) for w in manual_warnings("0005"))
+
+
+def test_manual_warnings_empty_for_a_work_package_without_any() -> None:
+    assert manual_warnings("0014") == []
