@@ -1,86 +1,43 @@
-"""Run the agent's verification scenarios end to end on one model and print what it did.
+"""Run the evaluation scenarios end to end on one model and report expected against observed.
 
-Each scenario is a technician message and, for a diagnosis, the supervisor's decisions at
-the approval pauses. Runs go through the public API (start_run, resume_run, get_result) in
-a fresh runtime folder under data/runtime/scenarios/, so the real work orders and
-checkpoints are not touched. Needs Ollama; run one model per process.
+Each scenario of eval/scenarios.jsonl is a technician message, the supervisor's decisions
+at the approval pauses and the expected outcome. Runs go through the public agent API
+(start_run, resume_run, get_result) in a fresh runtime folder under
+data/runtime/eval/<model>/, so the real work orders and checkpoints are not touched.
+Needs Ollama; run one model per process.
 """
 
 import argparse
+import json
 import shutil
 import time
+from pathlib import Path
 
 from industrial_maintenance_assistant import config
 from industrial_maintenance_assistant.agent import api
 
+SCENARIOS_JSONL = Path(__file__).resolve().parent / "scenarios.jsonl"
+EVAL_RUNTIME_DIR = config.RUNTIME_DIR / "eval"
 SUPERVISOR = "M. Dupont"
-APPROVE = {"decision": "approve", "approver": SUPERVISOR}
-COOLANT_FIRST = "Do the coolant check first, the operator can do it now."
-AIR_INTAKE_FIRST = "Check the air intake (step 4) before the fan belt."
-OVERHEATING = "GEN-03 is overheating again, temperature light after 2 h under load"
-SCENARIOS_DIR = config.RUNTIME_DIR / "scenarios"
-ANSWER_PREVIEW_CHARS = 600
+ANSWER_PREVIEW_CHARS = 400
+# Expectations checked as "the expected text is part of the observed text".
+TEXT_KEYS = ("reason", "answer_has")
 
-# expect: keys of observe() and their expected values; "revised_first_step" is the
-# fault-table step that the plan shown after the rejection starts with.
-SCENARIOS = [
-    {
-        "id": "S1",
-        "message": OVERHEATING,
-        "decisions": [{"decision": "reject", "comment": COOLANT_FIRST, "approver": SUPERVISOR}],
-        "expect": {
-            "status": "completed",
-            "top_cause": "Loose fan belt",
-            "priority": "high",
-            "revised_first_step": 2,
-        },
-    },
-    {
-        "id": "S2",
-        "message": "GEN-02: the access door latch is broken",
-        "expect": {"status": "escalated", "reason": "Symptom not in the manual"},
-    },
-    {
-        "id": "S3",
-        "message": "How many times has GEN-03 overheated in the last 180 days?",
-        "expect": {"status": "answered", "answer_has": "3"},
-    },
-    {
-        "id": "S4",
-        "message": "How do I add coolant to the generator?",
-        "expect": {"status": "answered", "answer_has": "WP 0015"},
-    },
-    {
-        "id": "S5",
-        "message": "GEN-05 runs rough and misfires again",
-        "expect": {
-            "status": "completed",
-            "symptom": "Engine runs erratically or misfires.",
-            "priority": "high",
-        },
-    },
-    {
-        "id": "S6",
-        "message": "GEN-01 stopped suddenly under load",
-        "expect": {"status": "completed", "symptom": "Engine stops suddenly."},
-    },
-    {
-        "id": "S7",
-        "message": "GEN-09 is overheating",
-        "expect": {"status": "escalated", "reason": "Insufficient information"},
-    },
-    {
-        "id": "S8",
-        "message": OVERHEATING,
-        "decisions": [{"decision": "reject", "comment": AIR_INTAKE_FIRST, "approver": SUPERVISOR}],
-        "expect": {"status": "completed", "revised_first_step": 4},
-    },
-]
+
+def load_scenarios(tags: list[str] | None, ids: list[str] | None) -> list[dict]:
+    """Read the scenarios, keeping those with one of the tags and one of the ids (if given)."""
+    with SCENARIOS_JSONL.open(encoding="utf-8") as file:
+        scenarios = [json.loads(line) for line in file if line.strip()]
+    if tags:
+        scenarios = [s for s in scenarios if set(tags) & set(s["tags"])]
+    if ids:
+        scenarios = [s for s in scenarios if s["id"] in ids]
+    return scenarios
 
 
 def use_fresh_runtime(model: str) -> None:
     """Point checkpoints and work orders to an empty folder of this model's run."""
-    run_dir = SCENARIOS_DIR / model.replace(":", "_")
+    run_dir = EVAL_RUNTIME_DIR / model.replace(":", "_")
     shutil.rmtree(run_dir, ignore_errors=True)
     run_dir.mkdir(parents=True)
     config.CHECKPOINT_DB = run_dir / "checkpoints.db"
@@ -98,15 +55,17 @@ def timed_events(events: object, timings: list[tuple[str, float]]) -> dict:
     return last
 
 
-def run_scenario(scenario: dict) -> dict:
-    """Run one scenario: start, answer each approval pause, then approve; observe the result."""
-    thread_id, timings, plans = scenario["id"], [], []
-    decisions = [*scenario.get("decisions", []), APPROVE]
+def run_scenario(scenario: dict, thread_id: str) -> dict:
+    """Run one scenario: start, then give each scripted decision at an approval pause."""
+    timings: list[tuple[str, float]] = []
+    plans: list[list[int]] = []
+    decisions = list(scenario["decisions"])
     started = time.perf_counter()
     event = timed_events(api.start_run(scenario["message"], thread_id), timings)
     while event.get("node") == api.APPROVAL_NODE and decisions:
         plans.append([step["fault_step"] for step in event["interrupt_value"]["plan"]])
-        event = timed_events(api.resume_run(thread_id, decisions.pop(0)), timings)
+        decision = {**decisions.pop(0), "approver": SUPERVISOR}
+        event = timed_events(api.resume_run(thread_id, decision), timings)
     result = api.get_result(thread_id)
     wall_s = round(time.perf_counter() - started, 1)
     return {"result": result, "plans": plans, "timings": timings, "wall_s": wall_s}
@@ -132,7 +91,7 @@ def check(expect: dict, observed: dict) -> list[str]:
     failures = []
     for key, wanted in expect.items():
         got = observed[key]
-        if key in ("reason", "answer_has"):
+        if key in TEXT_KEYS:
             passed = isinstance(got, str) and wanted in got
         else:
             passed = got == wanted
@@ -142,11 +101,11 @@ def check(expect: dict, observed: dict) -> list[str]:
     return failures
 
 
-def print_run(scenario: dict, run: dict, failures: list[str]) -> None:
-    """Print one scenario's outcome, tool calls, timings and final answer."""
+def print_run(label: str, scenario: dict, run: dict, failures: list[str]) -> None:
+    """Print one run: verdict, failures, outcome, tool calls, node times and answer."""
     result = run["result"]
     verdict = "PASS" if not failures else "FAIL"
-    print(f"\n=== {scenario['id']} {verdict} | {scenario['message']}")
+    print(f"\n=== {label} {verdict} | {scenario['message']}")
     for failure in failures:
         print(f"  ! {failure}")
     print(
@@ -165,9 +124,18 @@ def print_run(scenario: dict, run: dict, failures: list[str]) -> None:
 
 
 def print_summary(model: str, outcomes: list[tuple[dict, dict, list[str]]]) -> None:
-    """Print the pass count and the mean time of each node over all runs."""
-    passed = sum(not failures for _, _, failures in outcomes)
-    print(f"\n=== Summary {model}: {passed}/{len(outcomes)} scenarios pass")
+    """Print the passes of each scenario over its repeats and the mean time of each node."""
+    print(f"\n=== Summary {model}")
+    by_scenario: dict[str, list[dict]] = {}
+    for scenario, run, failures in outcomes:
+        by_scenario.setdefault(scenario["id"], []).append({"run": run, "ok": not failures})
+    for scenario_id, runs in by_scenario.items():
+        passes = sum(r["ok"] for r in runs)
+        walls = [r["run"]["wall_s"] for r in runs]
+        print(
+            f"  {scenario_id:<5} {passes}/{len(runs)} pass  "
+            f"wall {min(walls):5.1f}-{max(walls):5.1f} s"
+        )
     by_node: dict[str, list[float]] = {}
     for _, run, _ in outcomes:
         for node, seconds in run["timings"]:
@@ -181,19 +149,20 @@ def main() -> None:
     """Run the selected scenarios on one model and print the report."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model", default=config.LLM_MODEL, help="Ollama chat model.")
-    parser.add_argument(
-        "--scenarios", nargs="*", help="Scenario ids to run (default: all), e.g. S1 S8."
-    )
+    parser.add_argument("--tags", nargs="*", help="Keep scenarios with one of these tags.")
+    parser.add_argument("--ids", nargs="*", help="Keep these scenario ids, e.g. D1 D5a.")
+    parser.add_argument("--repeat", type=int, default=1, help="Runs of each scenario.")
     args = parser.parse_args()
     config.LLM_MODEL = args.model
     use_fresh_runtime(args.model)
-    selected = [s for s in SCENARIOS if not args.scenarios or s["id"] in args.scenarios]
     outcomes = []
-    for scenario in selected:
-        run = run_scenario(scenario)
-        failures = check(scenario["expect"], observe(run))
-        print_run(scenario, run, failures)
-        outcomes.append((scenario, run, failures))
+    for scenario in load_scenarios(args.tags, args.ids):
+        for repeat in range(1, args.repeat + 1):
+            label = f"{scenario['id']}#{repeat}"
+            run = run_scenario(scenario, label)
+            failures = check(scenario["expect"], observe(run))
+            print_run(label, scenario, run, failures)
+            outcomes.append((scenario, run, failures))
     print_summary(args.model, outcomes)
 
 
