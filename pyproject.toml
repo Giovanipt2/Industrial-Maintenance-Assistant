@@ -47,6 +47,8 @@ select = ["E", "F", "I", "UP", "B"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# The app's modules (app/run_view.py) are imported by name, as Streamlit does.
+pythonpath = ["app"]
 markers = [
     "ollama: requires a running Ollama server",
 ]
