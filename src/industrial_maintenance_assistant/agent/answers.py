@@ -13,6 +13,13 @@ from industrial_maintenance_assistant.agent import evidence as ev
 
 MAX_SOURCES = 8
 NO_TOOL_WARNING = "No tool was called: this answer is not based on the manual or the history."
+# qwen3.8 sometimes writes a draft and "</think>" before its answer, even with reasoning off.
+THINK_END = "</think>"
+
+
+def visible_text(content: str) -> str:
+    """The model's answer without a leaked draft: the text after the last "</think>"."""
+    return content.rsplit(THINK_END, 1)[-1].strip()
 
 
 def availability(part: dict) -> str:
@@ -99,7 +106,7 @@ def handoff_answer(state: dict) -> str:
 def question_answer(state: dict) -> str:
     """The LLM's answer to a question, then its sources, or a warning when it has none."""
     last = state["messages"][-1]
-    answer = last.content if isinstance(last, AIMessage) else ""
+    answer = visible_text(last.content) if isinstance(last, AIMessage) else ""
     cited = ev.sources(state.get("evidence", []))[:MAX_SOURCES]
     if cited:
         return f"{answer}\n\nSources: {'; '.join(cited)}"

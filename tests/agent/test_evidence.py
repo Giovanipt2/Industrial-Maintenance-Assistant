@@ -33,7 +33,9 @@ def test_history_signals_point_at_the_fan_belt() -> None:
     assert signals[0].startswith("Open incident WO-0115 (2026-09-16): 'Loose fan belt'")
     assert signals[0].endswith("It is the cause of step 5.")
     assert signals[1].startswith("'Coolant topped up' was done 3 times for this symptom")
-    assert "(step 2, 'Low coolant level')" in signals[1]
+    assert signals[1].endswith(
+        "each time for 'Low coolant level' (step 2), and the symptom came back."
+    )
 
 
 def test_history_signals_stay_silent_for_another_symptom() -> None:
@@ -44,4 +46,5 @@ def test_sources_are_distinct() -> None:
     cited = ev.sources(gen03_evidence() * 2)
     assert len(cited) == len(set(cited))
     assert "open WO-0115 (Loose fan belt)" in cited
+    assert "failure statistics of GEN-03 (asset_stats)" in cited
     assert "INC-0126 (2026-10-21, Low coolant level)" in cited

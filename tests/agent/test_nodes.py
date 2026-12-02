@@ -19,7 +19,6 @@ from industrial_maintenance_assistant.agent.nodes import (
     Hypothesis,
     IntakeDecision,
     PlanDecision,
-    StepNote,
 )
 from industrial_maintenance_assistant.data_tools.tools import asset_stats, lookup_fault_table
 
@@ -211,7 +210,7 @@ def test_planner_keeps_known_steps_and_reads_the_comment(script_llm: ScriptLLM) 
     llm = script_llm(
         PlanDecision(
             order=[99, LOOSE_BELT, LOW_COOLANT, LOOSE_BELT],
-            notes=[StepNote(step=LOW_COOLANT, note="Order antifreeze first.")],
+            notes={str(LOW_COOLANT): "Order antifreeze first.", "belt": "Not a step."},
             plan_notes="Belt first, then coolant.",
         )
     )

@@ -80,6 +80,10 @@ PRIORITY_MTBF_DAYS = 30
 # Room for the system prompt and up to MAX_TOOL_CALLS tool results.
 OLLAMA_NUM_CTX = int(os.getenv("OLLAMA_NUM_CTX", "16384"))
 OLLAMA_TEMPERATURE = float(os.getenv("OLLAMA_TEMPERATURE", "0.1"))
+# Most tokens one LLM call may write. The longest real output is about 520 tokens (the
+# diagnosis summary); qwen3.8:27b sometimes keeps writing whitespace inside a JSON answer
+# until the context is full (minutes), and this cap ends such a call in about 15 s.
+LLM_MAX_TOKENS = 1024
 # The model's built-in "thinking" stays off: the quality we measure must come from our
 # prompts, tools and code checks, not from the model provider's own reasoning.
 LLM_REASONING = False
