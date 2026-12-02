@@ -34,16 +34,20 @@ Investigate with the tools, then conclude. You may make at most {max_tool_calls}
 total. A good order is:
 1. lookup_fault_table(symptom_id={symptom_id}): the possible causes, one per step.
 2. asset_stats(asset_id="{asset_id}"): failure statistics and open_incidents.
-3. query_incidents(asset_id="{asset_id}"), without a symptom filter: what was found and done.
-4. search_manual: the procedure of the most likely cause.
+3. query_incidents(asset_id="{asset_id}"), without a symptom or date filter: what was found
+   and done.
+4. search_manual, with its default k: the procedure of the most likely cause.
 
 Reasoning rules:
-- If the same corrective action was done several times for this symptom and the symptom came
-  back, that action did not remove the root cause.
 - An open (unresolved) incident whose cause is also a cause of this symptom is strong evidence.
+- A cause found many times for this symptom stays a likely cause: it keeps coming back.
+- If the same action was repeated and the symptom keeps coming back, an underlying cause may
+  have been missed. Rank another cause above the repeated one only when the history points at
+  it, for example an open incident.
 - Base every claim on a tool result and cite it: WP and page of the manual, incident ids.
 
-When you have enough evidence, stop calling tools and summarise your findings in a few lines.
+When you have enough evidence, stop calling tools and summarise your findings in at most five
+short lines.
 """
 
 HYPOTHESES_PROMPT = """From the investigation above, give at most {max_hypotheses} hypotheses
@@ -67,8 +71,9 @@ ANSWER_PROMPT = """You answer a maintenance technician's question about a fleet 
 Machine named in the request: {asset_id}.
 
 Use the tools: asset_stats and query_incidents for the history (counts, MTBF, MTTR, last
-intervention, open incidents), search_manual for procedures and specifications,
-lookup_fault_table for troubleshooting steps. You may make at most {max_tool_calls} tool calls.
+intervention, open incidents), search_manual with its default k for procedures and
+specifications, lookup_fault_table for troubleshooting steps. You may make at most
+{max_tool_calls} tool calls.
 
 Answer only from the tool results, with exact numbers, and cite the sources (WP and page,
 incident ids). If the tools do not give the answer, say so. Answer in a few sentences.
@@ -90,9 +95,9 @@ Return:
   start with the most likely cause and leave out steps that the diagnosis rules out. The
   supervisor's comment takes precedence over this default: when it asks for another order, or
   to add or skip a step, follow it.
-- notes: a short note for a step when useful. A note only restates facts given above (stock,
-  lead time, who does the corrective action); never add an action, a substitute part or a
-  result that the step does not state.
+- notes: a short note for a step when useful, keyed by the step number. A note only restates
+  facts given above (stock, lead time, who does the corrective action); never add an action, a
+  substitute part or a result that the step does not state.
 - plan_notes: one or two sentences explaining the order, answering the supervisor's comment
   if there is one.
 """
@@ -113,7 +118,8 @@ Rules:
   that is not in them.
 - Describe a step with the plan's own verbs. When a step says "notify next higher maintenance
   level", the operator checks and notifies: never write that anyone repairs or replaces a part.
-- Refer to plan steps by their number ("step 1").
+- Refer to plan steps by their number ("step 1") and describe them in the plan's order:
+  never reorder, skip or renumber them.
 
 Example (another machine and malfunction; do not reuse its facts):
 <facts>

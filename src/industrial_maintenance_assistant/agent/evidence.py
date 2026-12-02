@@ -38,7 +38,8 @@ def evidence_records(tool_name: str, args: dict, result: object) -> list[dict]:
             for incident in result
         ]
     if tool_name == "asset_stats":
-        return [{"source": STATS, "asset_id": args.get("asset_id"), **result}]
+        window = {"window_days": args.get("window_days")}
+        return [{"source": STATS, "asset_id": args.get("asset_id"), **window, **result}]
     return []
 
 
@@ -46,7 +47,8 @@ def history_signals(evidence: list[dict], symptom_id: int, steps: list[dict]) ->
     """State in plain words what the history says about the causes of this symptom.
 
     Two signals: an open incident whose cause is a cause of this symptom, and a
-    corrective action repeated for this symptom although the symptom came back.
+    corrective action repeated for this symptom although the symptom came back. The
+    second one only states the facts: DIAGNOSE_PROMPT says how to weigh it.
 
     Args:
         evidence: Evidence records gathered so far.
@@ -74,14 +76,14 @@ def history_signals(evidence: list[dict], symptom_id: int, steps: list[dict]) ->
         if len(dates) >= REPEATED_ACTION_MIN:
             signals.append(
                 f"'{action}' was done {len(dates)} times for this symptom "
-                f"({', '.join(sorted(dates))}) and the symptom came back: it did not remove "
-                f"the root cause (step {step_of_cause.get(cause, '?')}, '{cause}')."
+                f"({', '.join(sorted(dates))}), each time for '{cause}' (step "
+                f"{step_of_cause.get(cause, '?')}), and the symptom came back."
             )
     return signals
 
 
 def sources(evidence: list[dict]) -> list[str]:
-    """List the distinct sources to cite: manual pages, incidents, open work orders."""
+    """List the distinct sources to cite: manual pages, incidents, statistics, open orders."""
     cited: list[str] = []
     for record in evidence:
         if record["source"] == MANUAL:
@@ -90,5 +92,8 @@ def sources(evidence: list[dict]) -> list[str]:
         elif record["source"] == INCIDENTS:
             cited.append(f"{record['incident_id']} ({record['date']}, {record['cause']})")
         elif record["source"] == STATS:
+            window = record.get("window_days")
+            days = f", last {window} days" if window else ""
+            cited.append(f"failure statistics of {record['asset_id']} (asset_stats{days})")
             cited += [f"open {i['wo_id']} ({i['cause']})" for i in record["open_incidents"]]
     return list(dict.fromkeys(cited))

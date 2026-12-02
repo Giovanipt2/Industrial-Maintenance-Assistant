@@ -82,29 +82,30 @@ class DiagnosisDecision(BaseModel):
     diagnosis_status: Literal["confirmed", "uncertain"]
 
 
-class StepNote(BaseModel):
-    """A short note for one fault-table step of the plan."""
-
-    step: int
-    note: str
-
-
 class PlanDecision(BaseModel):
-    """The planner's choice: which fault-table steps, in which order, and why."""
+    """The planner's choice: which fault-table steps, in which order, and why.
+
+    notes maps a step number, written as a string ("5"), to a short note. A list of
+    {step, note} objects made qwen3.8:27b write whitespace until the token cap.
+    """
 
     order: list[int]
-    notes: list[StepNote] = Field(default_factory=list)
+    notes: dict[str, str] = Field(default_factory=dict)
     plan_notes: str = ""
 
 
 @lru_cache(maxsize=1)
 def get_llm() -> ChatOllama:
-    """Return the chat model, created once (lru_cache); built-in reasoning stays off."""
+    """Return the chat model, created once (lru_cache).
+
+    Built-in reasoning stays off, and every call is capped at config.LLM_MAX_TOKENS.
+    """
     return ChatOllama(
         model=config.LLM_MODEL,
         base_url=config.OLLAMA_BASE_URL,
         temperature=config.OLLAMA_TEMPERATURE,
         num_ctx=config.OLLAMA_NUM_CTX,
+        num_predict=config.LLM_MAX_TOKENS,
         reasoning=config.LLM_REASONING,
     )
 
@@ -204,7 +205,7 @@ def planner(state: AgentState) -> dict:
     decision, calls = _structured(PlanDecision, messages)
     order = _valid_order(decision.order if decision else [], steps)
     order = order or _hypothesis_order(state, steps)
-    notes = {note.step: note.note for note in decision.notes} if decision else {}
+    notes = _step_notes(decision.notes) if decision else {}
     plan = [
         _plan_step(rank, steps[number], notes.get(number, ""))
         for rank, number in enumerate(order, start=1)
@@ -330,7 +331,7 @@ def respond(state: AgentState) -> dict:
         return {"final_answer": answers.cancelled_answer(state)}
     prompt = RESPOND_PROMPT.format(facts=answers.respond_facts(state))
     opening = get_llm().invoke([SystemMessage(prompt), HumanMessage(state["request"])])
-    final_answer = f"{opening.content.strip()}\n\n{answers.plan_text(state)}"
+    final_answer = f"{answers.visible_text(opening.content)}\n\n{answers.plan_text(state)}"
     return {"final_answer": final_answer, "llm_calls": 1}
 
 
@@ -403,7 +404,9 @@ def _hypotheses(state: AgentState, messages: list[BaseMessage]) -> dict:
         ),
         signals="\n".join(f"- {signal}" for signal in signals) or "- none",
     )
-    decision, calls = _structured(DiagnosisDecision, [*messages, HumanMessage(prompt)])
+    # Same system prompt as the investigation: the rules apply, and Ollama reuses the prefix.
+    investigation = [SystemMessage(_investigation_prompt(state)), *messages]
+    decision, calls = _structured(DiagnosisDecision, [*investigation, HumanMessage(prompt)])
     update = {"llm_calls": calls}
     if decision is None:
         return {**update, "escalation_reason": "Invalid structured output in the diagnosis"}
@@ -456,6 +459,11 @@ def _stock_text(parts: list[str]) -> str:
 def _valid_order(order: list[int], steps: dict[int, dict]) -> list[int]:
     """Keep the known step numbers of the LLM's order, without repeats."""
     return list(dict.fromkeys(number for number in order if number in steps))
+
+
+def _step_notes(notes: dict[str, str]) -> dict[int, str]:
+    """The planner's notes keyed by step number; keys that are not numbers are dropped."""
+    return {int(key): note for key, note in notes.items() if key.strip().isdigit()}
 
 
 def _hypothesis_order(state: AgentState, steps: dict[int, dict]) -> list[int]:

@@ -45,3 +45,9 @@ def test_question_answer_lists_the_calls_that_found_nothing() -> None:
     assert answers.question_answer(state).endswith(
         'Checked, no source found: query_incidents({"asset_id": "GEN-06"})'
     )
+
+
+def test_visible_text_drops_a_leaked_draft() -> None:
+    leaked = "GEN-03 overheated 3 times (draft).\n</think>\n\nGEN-03 overheated 3 times."
+    assert answers.visible_text(leaked) == "GEN-03 overheated 3 times."
+    assert answers.visible_text("  No draft here.\n") == "No draft here."
