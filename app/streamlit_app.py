@@ -36,8 +36,8 @@ DEMO_CASES = [
 ]
 WORK_ORDER_MARKER = "\n\nWork order "
 # Heights in pixels: the timeline scrolls inside its box, so the graph beside it stays in view.
-TIMELINE_HEIGHT = 520
-GRAPH_HEIGHT = 640
+TIMELINE_HEIGHT = 600
+GRAPH_HEIGHT = 720
 
 
 def new_run(message: str | None = None) -> dict:
@@ -78,7 +78,8 @@ def send_decision(kind: str) -> None:
     if kind == "reject":
         decision["comment"] = comment
         st.session_state.plans[-1]["comment"] = comment
-    st.session_state.update(action=("resume", decision), pending=None)
+    # The comment is sent once: the field is empty when the revised plan comes back.
+    st.session_state.update(action=("resume", decision), pending=None, comment="")
 
 
 def graph_edges() -> list[tuple[str, str, bool]]:
@@ -246,7 +247,7 @@ def main() -> None:
     st.caption("Fleet of six MEP-803A 10 kW generator sets · manual TM 9-6115-642-10")
     state = st.session_state
     edges = graph_edges()
-    timeline, graph = st.columns([3, 2], gap="large")
+    timeline, graph = st.columns(2, gap="large")
     with graph:
         st.markdown("**Agent graph** · amber: last node · lilac: visited")
         graph_box = st.empty()
@@ -263,8 +264,11 @@ def main() -> None:
                 )
                 for line in state.lines:
                     status.markdown(line)
-                if running:
-                    run_action(status, graph_box, edges)
+    # Placed before the agent runs: the previous panel leaves the page at once, so the view
+    # goes back up to the timeline and the graph while the agent works.
+    details = st.empty()
+    if state.action is not None:
+        run_action(status, graph_box, edges)
     last = state.visited[-1] if state.visited else None
     graph_box.graphviz_chart(
         graph_dot(edges, state.visited, last),
@@ -272,10 +276,11 @@ def main() -> None:
         height=GRAPH_HEIGHT,
         alt="Agent graph with the nodes run so far",
     )
-    if state.pending:
-        show_approval(state.pending)
-    elif state.thread_id:
-        show_result(api.get_result(state.thread_id))
+    with details.container():
+        if state.pending:
+            show_approval(state.pending)
+        elif state.thread_id:
+            show_result(api.get_result(state.thread_id))
     message = st.chat_input("Describe a malfunction on a machine, or ask a question")
     if message:
         start_conversation(message)

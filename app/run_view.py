@@ -27,7 +27,10 @@ SPINE = (
     "respond",
     "__end__",
 )
+# Side nodes and the spine node of their row; diagnose_tools goes right, handoff_to_expert left,
+# so the long edges to the hand-off all run down the left side.
 SIDE_NODES = {"diagnose_tools": "diagnose_agent", "handoff_to_expert": "create_work_order"}
+LEFT_OF_SPINE = ("handoff_to_expert",)
 BACK_EDGES = {
     ("diagnose_tools", "diagnose_agent"),
     ("validate", "planner"),
@@ -36,6 +39,9 @@ BACK_EDGES = {
     ("executor", "executor"),
 }
 SPINE_WEIGHT = 10
+# Drawing size in inches with ratio=fill: the same shape as the app's graph box, so the
+# drawing fills the box instead of shrinking to its width.
+GRAPH_SIZE = "8,7.5!"
 
 
 def describe_event(event: dict, symptom_id: int | None = None) -> str:
@@ -136,9 +142,9 @@ def graph_dot(edges: list[tuple[str, str, bool]], visited: list[str], last: str 
     nodes = sorted({name for edge in edges for name in edge[:2]})
     lines = [
         "digraph agent {",
-        "  rankdir=TB; nodesep=0.5; ranksep=0.42; splines=true;",
+        f'  rankdir=TB; nodesep=0.35; ranksep=0.3; splines=true; size="{GRAPH_SIZE}"; ratio=fill;',
         f'  node [shape=box, style="rounded,filled", fillcolor=white, color="{NODE_BORDER}", '
-        'fontname="Helvetica", fontsize=13, width=1.9, height=0.42];',
+        'fontname="Helvetica", fontsize=17, width=2.3, height=0.5, penwidth=1.5];',
         '  edge [color="#999999", arrowsize=0.6];',
     ]
     for name in nodes:
@@ -147,6 +153,8 @@ def graph_dot(edges: list[tuple[str, str, bool]], visited: list[str], last: str 
         lines.append(f'  "{name}" [fillcolor="{fill}"{shape}];')
     for side, spine_node in SIDE_NODES.items():
         lines.append(f'  {{ rank=same; "{spine_node}"; "{side}"; }}')
+        if side in LEFT_OF_SPINE:
+            lines.append(f'  "{side}" -> "{spine_node}" [style=invis];')
     spine_edges = set(zip(SPINE, SPINE[1:], strict=False))
     for source, target, conditional in edges:
         attributes = ["style=dashed"] if conditional else []
