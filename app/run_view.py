@@ -144,7 +144,9 @@ def graph_dot(edges: list[tuple[str, str, bool]], visited: list[str], last: str 
         "digraph agent {",
         f'  rankdir=TB; nodesep=0.35; ranksep=0.3; splines=true; size="{GRAPH_SIZE}"; ratio=fill;',
         f'  node [shape=box, style="rounded,filled", fillcolor=white, color="{NODE_BORDER}", '
-        'fontname="Helvetica", fontsize=17, width=2.3, height=0.5, penwidth=1.5];',
+        # fixedsize keeps the boxes as they are: Graphviz measures text wider than the
+        # browser draws it, so a larger font would otherwise widen every box.
+        'fontname="Helvetica", fontsize=28, width=2.3, height=0.5, fixedsize=true, penwidth=1.5];',
         '  edge [color="#999999", arrowsize=0.6];',
     ]
     for name in nodes:
