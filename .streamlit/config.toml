@@ -1,0 +1,13 @@
+# Settings of the Streamlit app (app/streamlit_app.py), read when it is started from the
+# repository root with `uv run streamlit run app/streamlit_app.py`.
+
+[server]
+# Serve on this computer only, not on the local network.
+address = "localhost"
+
+[client]
+# Hide the deploy button and the developer menu: the app is shown in a live demo.
+toolbarMode = "minimal"
+
+[browser]
+gatherUsageStats = false

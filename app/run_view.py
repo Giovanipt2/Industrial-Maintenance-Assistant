@@ -13,6 +13,36 @@ VISITED_FILL = "#E9E5FB"
 LAST_FILL = "#FFC857"
 NODE_BORDER = "#6C5FC7"
 TERMINALS = ("__start__", "__end__")
+# Layout of the graph: the path of a diagnosis from top to bottom, two nodes beside it, and
+# the edges that go back up, which must not change the order of the path.
+SPINE = (
+    "__start__",
+    "intake",
+    "diagnose_agent",
+    "planner",
+    "executor",
+    "validate",
+    "human_approval",
+    "create_work_order",
+    "respond",
+    "__end__",
+)
+# Side nodes and the spine node of their row; diagnose_tools goes right, handoff_to_expert left,
+# so the long edges to the hand-off all run down the left side.
+SIDE_NODES = {"diagnose_tools": "diagnose_agent", "handoff_to_expert": "create_work_order"}
+LEFT_OF_SPINE = ("handoff_to_expert",)
+BACK_EDGES = {
+    ("diagnose_tools", "diagnose_agent"),
+    ("validate", "planner"),
+    ("human_approval", "planner"),
+    ("human_approval", "executor"),
+    ("executor", "executor"),
+}
+SPINE_WEIGHT = 10
+# Drawing size in inches with ratio=fill: the same shape as the app's graph box, so the
+# drawing fills the box instead of shrinking to its width. The text size is not set here:
+# Streamlit's CSS overrides the DOT fontsize (see GRAPH_LABEL_CSS in streamlit_app.py).
+GRAPH_SIZE = "8,7.5!"
 
 
 def describe_event(event: dict, symptom_id: int | None = None) -> str:
@@ -83,6 +113,13 @@ def plan_rows(plan: list[dict]) -> list[dict]:
     ]
 
 
+def demote_headings(markdown: str, levels: int = 2) -> str:
+    """Make the Markdown headings of a work order smaller, to show it inside the page."""
+    return "\n".join(
+        "#" * levels + line if line.startswith("#") else line for line in markdown.splitlines()
+    )
+
+
 def parts_text(parts_status: list[dict]) -> str:
     """Parts of a prepared step and their stock, e.g. "Fan belt: in stock"."""
     return "; ".join(_availability(part) for part in parts_status) or "none"
@@ -90,6 +127,10 @@ def parts_text(parts_status: list[dict]) -> str:
 
 def graph_dot(edges: list[tuple[str, str, bool]], visited: list[str], last: str | None) -> str:
     """Graphviz source of the agent graph, with the visited nodes and the last one coloured.
+
+    The main path of a diagnosis is drawn as one vertical line (SPINE); diagnose_tools and
+    handoff_to_expert sit beside it (SIDE_NODES), and the edges that go back up
+    (BACK_EDGES) do not move the line, so few edges cross.
 
     Args:
         edges: (source, target, conditional) of the compiled graph.
@@ -102,18 +143,29 @@ def graph_dot(edges: list[tuple[str, str, bool]], visited: list[str], last: str 
     nodes = sorted({name for edge in edges for name in edge[:2]})
     lines = [
         "digraph agent {",
-        "  rankdir=TB; nodesep=0.25; ranksep=0.3;",
+        f'  rankdir=TB; nodesep=0.35; ranksep=0.3; splines=true; size="{GRAPH_SIZE}"; ratio=fill;',
         f'  node [shape=box, style="rounded,filled", fillcolor=white, color="{NODE_BORDER}", '
-        'fontname="Helvetica", fontsize=11];',
+        # fixedsize: the boxes keep their size whatever width Graphviz expects for the text.
+        "width=2.3, height=0.5, fixedsize=true, penwidth=1.5];",
         '  edge [color="#999999", arrowsize=0.6];',
     ]
     for name in nodes:
         fill = LAST_FILL if name == last else VISITED_FILL if name in visited else "white"
         shape = ", shape=oval" if name in TERMINALS else ""
         lines.append(f'  "{name}" [fillcolor="{fill}"{shape}];')
+    for side, spine_node in SIDE_NODES.items():
+        lines.append(f'  {{ rank=same; "{spine_node}"; "{side}"; }}')
+        if side in LEFT_OF_SPINE:
+            lines.append(f'  "{side}" -> "{spine_node}" [style=invis];')
+    spine_edges = set(zip(SPINE, SPINE[1:], strict=False))
     for source, target, conditional in edges:
-        style = " [style=dashed]" if conditional else ""
-        lines.append(f'  "{source}" -> "{target}"{style};')
+        attributes = ["style=dashed"] if conditional else []
+        if (source, target) in spine_edges:
+            attributes.append(f"weight={SPINE_WEIGHT}")
+        if (source, target) in BACK_EDGES:
+            attributes.append("constraint=false")
+        listed = f" [{', '.join(attributes)}]" if attributes else ""
+        lines.append(f'  "{source}" -> "{target}"{listed};')
     lines.append("}")
     return "\n".join(lines)
 

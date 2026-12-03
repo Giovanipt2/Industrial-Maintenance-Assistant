@@ -37,6 +37,7 @@ def test_demo_diagnosis_reject_then_approve_in_the_app(
 
     app = click(click(app, "Fill the demo comment"), "Reject with comment")
     assert "**Revised plan**" in texts(app)
+    assert app.text_input(key="comment").value == ""
     assert "Planner: Coolant first, as asked." in [element.value for element in app.caption]
 
     app = click(app, "Approve")
