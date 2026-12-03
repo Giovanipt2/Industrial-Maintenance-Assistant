@@ -43,7 +43,7 @@ Reasoning rules:
 - A cause found many times for this symptom stays a likely cause: it keeps coming back.
 - If the same action was repeated and the symptom keeps coming back, an underlying cause may
   have been missed. Rank another cause above the repeated one only when the history points at
-  it, for example an open incident.
+  it: an open incident whose cause is one of the steps of this fault table.
 - Base every claim on a tool result and cite it: WP and page of the manual, incident ids.
 
 When you have enough evidence, stop calling tools and summarise your findings in at most five
