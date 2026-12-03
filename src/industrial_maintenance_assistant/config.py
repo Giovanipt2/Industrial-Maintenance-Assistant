@@ -92,12 +92,15 @@ LLM_REASONING = False
 LANGSMITH_API_KEY = os.getenv("LANGSMITH_API_KEY")
 LANGSMITH_PROJECT = os.getenv("LANGSMITH_PROJECT", "industrial-maintenance-assistant")
 LANGSMITH_TRACING = os.getenv("LANGSMITH_TRACING", "true" if LANGSMITH_API_KEY else "false")
+# Accounts created in the EU region must send their traces to the EU endpoint.
+LANGSMITH_ENDPOINT = os.getenv("LANGSMITH_ENDPOINT", "https://api.smith.langchain.com")
 
 # Turn LangSmith tracing on when an API key is provided.
 if LANGSMITH_API_KEY:
     os.environ["LANGSMITH_TRACING"] = "true"
     os.environ["LANGSMITH_PROJECT"] = LANGSMITH_PROJECT
     os.environ["LANGSMITH_API_KEY"] = LANGSMITH_API_KEY
+    os.environ["LANGSMITH_ENDPOINT"] = LANGSMITH_ENDPOINT
 
 # Metadata attached to the LangSmith traces of the agent.
 LANGSMITH_METADATA = {
