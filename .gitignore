@@ -30,3 +30,7 @@ work_orders/*.md
 
 # Personal editor settings
 .vscode/
+
+# Agent skills installed on one computer (e.g. Streamlit's developing-with-streamlit)
+.agents/
+.claude/

@@ -13,6 +13,29 @@ VISITED_FILL = "#E9E5FB"
 LAST_FILL = "#FFC857"
 NODE_BORDER = "#6C5FC7"
 TERMINALS = ("__start__", "__end__")
+# Layout of the graph: the path of a diagnosis from top to bottom, two nodes beside it, and
+# the edges that go back up, which must not change the order of the path.
+SPINE = (
+    "__start__",
+    "intake",
+    "diagnose_agent",
+    "planner",
+    "executor",
+    "validate",
+    "human_approval",
+    "create_work_order",
+    "respond",
+    "__end__",
+)
+SIDE_NODES = {"diagnose_tools": "diagnose_agent", "handoff_to_expert": "create_work_order"}
+BACK_EDGES = {
+    ("diagnose_tools", "diagnose_agent"),
+    ("validate", "planner"),
+    ("human_approval", "planner"),
+    ("human_approval", "executor"),
+    ("executor", "executor"),
+}
+SPINE_WEIGHT = 10
 
 
 def describe_event(event: dict, symptom_id: int | None = None) -> str:
@@ -83,6 +106,13 @@ def plan_rows(plan: list[dict]) -> list[dict]:
     ]
 
 
+def demote_headings(markdown: str, levels: int = 2) -> str:
+    """Make the Markdown headings of a work order smaller, to show it inside the page."""
+    return "\n".join(
+        "#" * levels + line if line.startswith("#") else line for line in markdown.splitlines()
+    )
+
+
 def parts_text(parts_status: list[dict]) -> str:
     """Parts of a prepared step and their stock, e.g. "Fan belt: in stock"."""
     return "; ".join(_availability(part) for part in parts_status) or "none"
@@ -90,6 +120,10 @@ def parts_text(parts_status: list[dict]) -> str:
 
 def graph_dot(edges: list[tuple[str, str, bool]], visited: list[str], last: str | None) -> str:
     """Graphviz source of the agent graph, with the visited nodes and the last one coloured.
+
+    The main path of a diagnosis is drawn as one vertical line (SPINE); diagnose_tools and
+    handoff_to_expert sit beside it (SIDE_NODES), and the edges that go back up
+    (BACK_EDGES) do not move the line, so few edges cross.
 
     Args:
         edges: (source, target, conditional) of the compiled graph.
@@ -102,18 +136,26 @@ def graph_dot(edges: list[tuple[str, str, bool]], visited: list[str], last: str 
     nodes = sorted({name for edge in edges for name in edge[:2]})
     lines = [
         "digraph agent {",
-        "  rankdir=TB; nodesep=0.25; ranksep=0.3;",
+        "  rankdir=TB; nodesep=0.5; ranksep=0.42; splines=true;",
         f'  node [shape=box, style="rounded,filled", fillcolor=white, color="{NODE_BORDER}", '
-        'fontname="Helvetica", fontsize=11];',
+        'fontname="Helvetica", fontsize=13, width=1.9, height=0.42];',
         '  edge [color="#999999", arrowsize=0.6];',
     ]
     for name in nodes:
         fill = LAST_FILL if name == last else VISITED_FILL if name in visited else "white"
         shape = ", shape=oval" if name in TERMINALS else ""
         lines.append(f'  "{name}" [fillcolor="{fill}"{shape}];')
+    for side, spine_node in SIDE_NODES.items():
+        lines.append(f'  {{ rank=same; "{spine_node}"; "{side}"; }}')
+    spine_edges = set(zip(SPINE, SPINE[1:], strict=False))
     for source, target, conditional in edges:
-        style = " [style=dashed]" if conditional else ""
-        lines.append(f'  "{source}" -> "{target}"{style};')
+        attributes = ["style=dashed"] if conditional else []
+        if (source, target) in spine_edges:
+            attributes.append(f"weight={SPINE_WEIGHT}")
+        if (source, target) in BACK_EDGES:
+            attributes.append("constraint=false")
+        listed = f" [{', '.join(attributes)}]" if attributes else ""
+        lines.append(f'  "{source}" -> "{target}"{listed};')
     lines.append("}")
     return "\n".join(lines)
 

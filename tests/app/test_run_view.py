@@ -2,7 +2,15 @@
 
 from pathlib import Path
 
-from run_view import PAUSED, describe_event, graph_dot, plan_order, plan_rows, waiting_hint
+from run_view import (
+    PAUSED,
+    demote_headings,
+    describe_event,
+    graph_dot,
+    plan_order,
+    plan_rows,
+    waiting_hint,
+)
 
 from industrial_maintenance_assistant.agent import api
 
@@ -79,10 +87,24 @@ def test_plan_rows_keep_the_manual_reference(
     assert (belt["Parts"], belt["Status"]) == ("Fan belt: in stock", "ready")
 
 
-def test_graph_colours_the_visited_and_the_last_node() -> None:
-    edges = [("__start__", "intake", False), ("intake", "diagnose_agent", True)]
+def test_graph_colours_the_visited_and_the_last_node_and_keeps_the_main_path() -> None:
+    edges = [
+        ("__start__", "intake", False),
+        ("intake", "diagnose_agent", True),
+        ("validate", "planner", True),
+        ("intake", "handoff_to_expert", True),
+    ]
     dot = graph_dot(edges, ["intake", "diagnose_agent"], "diagnose_agent")
     assert '"intake" [fillcolor="#E9E5FB"];' in dot
     assert '"diagnose_agent" [fillcolor="#FFC857"];' in dot
     assert '"__start__" [fillcolor="white", shape=oval];' in dot
-    assert '"intake" -> "diagnose_agent" [style=dashed];' in dot
+    assert '"intake" -> "diagnose_agent" [style=dashed, weight=10];' in dot
+    assert '"validate" -> "planner" [style=dashed, constraint=false];' in dot
+    assert '"intake" -> "handoff_to_expert" [style=dashed];' in dot
+    assert '{ rank=same; "create_work_order"; "handoff_to_expert"; }' in dot
+
+
+def test_work_order_headings_are_demoted() -> None:
+    assert demote_headings("# Work order WO-0130\n\n## Plan\ntext") == (
+        "### Work order WO-0130\n\n#### Plan\ntext"
+    )
