@@ -1,38 +1,68 @@
-"""Run the evaluation scenarios end to end on one model and report expected against observed.
+"""Run the evaluation scenarios end to end on one model, score them and save the results.
 
 Each scenario of eval/scenarios.jsonl is a technician message, the supervisor's decisions
-at the approval pauses and the expected outcome. Runs go through the public agent API
-(start_run, resume_run, get_result) in a fresh runtime folder under
-data/runtime/eval/<model>/, so the real work orders and checkpoints are not touched.
-Needs Ollama; run one model per process.
+at the approval pauses, the checks of its outcome and its gold answers. Runs go through the
+public agent API in a fresh runtime folder (data/runtime/eval/<model>/), so the real work
+orders are untouched. Results go to eval/results/<model>.json and eval/results/report.md;
+RAGAS faithfulness is added afterwards by eval/faithfulness.py. Needs Ollama; one model
+per process.
 """
 
 import argparse
 import json
 import shutil
 import time
+from datetime import date
 from pathlib import Path
+
+import pandas as pd
+from report import RESULTS_DIR, write_report
+from scoring import (
+    RATE_METRICS,
+    check,
+    evidence_texts,
+    llm_text,
+    observe,
+    rate,
+    retrieval_hit,
+    route_of,
+    run_facts,
+    score_run,
+    summarize,
+)
 
 from industrial_maintenance_assistant import config
 from industrial_maintenance_assistant.agent import api
+from industrial_maintenance_assistant.knowledge.search import search_manual
 
 SCENARIOS_JSONL = Path(__file__).resolve().parent / "scenarios.jsonl"
+RETRIEVAL_GOLD = config.EVAL_DATA_DIR / "retrieval_gold.jsonl"
 EVAL_RUNTIME_DIR = config.RUNTIME_DIR / "eval"
 SUPERVISOR = "M. Dupont"
-ANSWER_PREVIEW_CHARS = 400
-# Expectations checked as "the expected text is part of the observed text".
-TEXT_KEYS = ("reason", "answer_has")
+RETRIEVAL_K = 3
+DEFAULT_TAGS = ["eval"]
+
+
+def read_jsonl(path: Path) -> list[dict]:
+    """Read a JSON Lines file."""
+    with path.open(encoding="utf-8") as file:
+        return [json.loads(line) for line in file if line.strip()]
 
 
 def load_scenarios(tags: list[str] | None, ids: list[str] | None) -> list[dict]:
     """Read the scenarios, keeping those with one of the tags and one of the ids (if given)."""
-    with SCENARIOS_JSONL.open(encoding="utf-8") as file:
-        scenarios = [json.loads(line) for line in file if line.strip()]
+    scenarios = read_jsonl(SCENARIOS_JSONL)
     if tags:
         scenarios = [s for s in scenarios if set(tags) & set(s["tags"])]
     if ids:
         scenarios = [s for s in scenarios if s["id"] in ids]
     return scenarios
+
+
+def symptom_titles() -> dict[int, str]:
+    """Malfunction titles of the manual's fault table, by symptom_id."""
+    faults = pd.read_csv(config.FAULTS_CSV)
+    return {int(k): v for k, v in faults.groupby("symptom_id")["symptom"].first().items()}
 
 
 def use_fresh_runtime(model: str) -> None:
@@ -45,125 +75,122 @@ def use_fresh_runtime(model: str) -> None:
     config.WORK_ORDERS_DB = run_dir / "work_orders.db"
 
 
-def timed_events(events: object, timings: list[tuple[str, float]]) -> dict:
-    """Consume a stream of events, record each node's wall time, return the last event."""
-    last, start = {}, time.perf_counter()
-    for event in events:
-        now = time.perf_counter()
-        timings.append((event["node"], round(now - start, 2)))
-        last, start = event, now
-    return last
-
-
 def run_scenario(scenario: dict, thread_id: str) -> dict:
     """Run one scenario: start, then give each scripted decision at an approval pause."""
-    timings: list[tuple[str, float]] = []
     plans: list[list[int]] = []
     decisions = list(scenario["decisions"])
     started = time.perf_counter()
-    event = timed_events(api.start_run(scenario["message"], thread_id), timings)
+    event = list(api.start_run(scenario["message"], thread_id))[-1]
     while event.get("node") == api.APPROVAL_NODE and decisions:
         plans.append([step["fault_step"] for step in event["interrupt_value"]["plan"]])
         decision = {**decisions.pop(0), "approver": SUPERVISOR}
-        event = timed_events(api.resume_run(thread_id, decision), timings)
-    result = api.get_result(thread_id)
+        event = list(api.resume_run(thread_id, decision))[-1]
     wall_s = round(time.perf_counter() - started, 1)
-    return {"result": result, "plans": plans, "timings": timings, "wall_s": wall_s}
+    return {"result": api.get_result(thread_id), "plans": plans, "wall_s": wall_s}
 
 
-def observe(run: dict) -> dict:
-    """The facts of a run that the scenarios' expectations are checked against."""
-    result, plans = run["result"], run["plans"]
-    hypotheses = result["hypotheses"]
+def record(scenario: dict, label: str, run: dict, titles: dict[int, str]) -> dict:
+    """What the results file keeps of one run: outcome, scores, timing and texts."""
+    run["failures"] = check(scenario["expect"], observe(run))
+    result = run["result"]
     return {
+        "id": scenario["id"],
+        "label": label,
+        "route": route_of(scenario),
         "status": result["status"],
-        "symptom": result["symptom"],
-        "top_cause": hypotheses[0]["cause"] if hypotheses else None,
-        "priority": result["priority"],
-        "revised_first_step": plans[1][0] if len(plans) > 1 and plans[1] else None,
-        "reason": result["escalation_reason"],
-        "answer_has": result["final_answer"] or "",
+        "failures": run["failures"],
+        "scores": score_run(scenario, run, titles),
+        "hypotheses": [
+            {k: h[k] for k in ("step", "cause", "confidence")} for h in result["hypotheses"]
+        ],
+        "plans": run["plans"],
+        "tool_calls": result["tool_calls"],
+        "llm_calls": result["llm_calls"],
+        "elapsed_s": result["elapsed_s"],
+        "wall_s": run["wall_s"],
+        "work_order_id": result["work_order_id"],
+        "question": scenario["message"],
+        "answer": llm_text(result),
+        "contexts": evidence_texts(result["evidence"]) + run_facts(result, scenario["message"]),
     }
 
 
-def check(expect: dict, observed: dict) -> list[str]:
-    """Return the failed expectations as 'key: expected X, got Y' lines."""
-    failures = []
-    for key, wanted in expect.items():
-        got = observed[key]
-        if key in TEXT_KEYS:
-            passed = isinstance(got, str) and wanted in got
-        else:
-            passed = got == wanted
-        if not passed:
-            shown = got if key != "answer_has" else "(see answer)"
-            failures.append(f"{key}: expected {wanted!r}, got {shown!r}")
-    return failures
-
-
-def print_run(label: str, scenario: dict, run: dict, failures: list[str]) -> None:
-    """Print one run: verdict, failures, outcome, tool calls, node times and answer."""
-    result = run["result"]
-    verdict = "PASS" if not failures else "FAIL"
-    print(f"\n=== {label} {verdict} | {scenario['message']}")
-    for failure in failures:
-        print(f"  ! {failure}")
-    print(
-        f"  status={result['status']} wo={result['work_order_id']} "
-        f"priority={result['priority']} llm_calls={result['llm_calls']} "
-        f"agent_s={result['elapsed_s']} wall_s={run['wall_s']}"
-    )
-    causes = [f"{h['cause']} ({h['confidence']})" for h in result["hypotheses"]]
-    print(f"  hypotheses: {'; '.join(causes) or '-'}")
-    print(f"  plans shown to the supervisor: {run['plans'] or '-'}")
-    calls = [f"{c['name']}({c['args']})" for c in result["tool_calls"]]
-    print(f"  tool calls: {', '.join(calls) or '-'}")
-    print(f"  node times (s): {', '.join(f'{node} {s}' for node, s in run['timings'])}")
-    answer = (result["final_answer"] or "").strip()
-    print("  answer: " + answer[:ANSWER_PREVIEW_CHARS].replace("\n", "\n          "))
-
-
-def print_summary(model: str, outcomes: list[tuple[dict, dict, list[str]]]) -> None:
-    """Print the passes of each scenario over its repeats and the mean time of each node."""
-    print(f"\n=== Summary {model}")
-    by_scenario: dict[str, list[dict]] = {}
-    for scenario, run, failures in outcomes:
-        by_scenario.setdefault(scenario["id"], []).append({"run": run, "ok": not failures})
-    for scenario_id, runs in by_scenario.items():
-        passes = sum(r["ok"] for r in runs)
-        walls = [r["run"]["wall_s"] for r in runs]
-        print(
-            f"  {scenario_id:<5} {passes}/{len(runs)} pass  "
-            f"wall {min(walls):5.1f}-{max(walls):5.1f} s"
+def evaluate_retrieval() -> dict:
+    """hit@3 of search_manual on the retrieval gold set, by work package and by page."""
+    hits = []
+    for gold in read_jsonl(RETRIEVAL_GOLD):
+        chunks = search_manual(gold["question"], k=RETRIEVAL_K)
+        hits.append(
+            {"id": gold["id"], **retrieval_hit(chunks, gold["expected_wp"], gold["expected_pages"])}
         )
-    by_node: dict[str, list[float]] = {}
-    for _, run, _ in outcomes:
-        for node, seconds in run["timings"]:
-            by_node.setdefault(node, []).append(seconds)
-    for node, times in sorted(by_node.items()):
-        mean = sum(times) / len(times)
-        print(f"  {node:<18} n={len(times):>3}  mean={mean:5.2f} s  max={max(times):5.2f} s")
+    return {
+        "wp": rate([h["wp"] for h in hits]),
+        "page": rate([h["page"] for h in hits]),
+        "questions": hits,
+    }
+
+
+def print_run(entry: dict) -> None:
+    """One line per run: verdict, status, times, and its failed checks."""
+    verdict = "PASS" if not entry["failures"] else "FAIL"
+    causes = ", ".join(f"{h['step']} {h['cause']}" for h in entry["hypotheses"][:3]) or "-"
+    print(
+        f"{entry['label']:<8} {verdict} {entry['status']:<9} {entry['elapsed_s']:6.1f} s "
+        f"llm={entry['llm_calls']:<2} hypotheses: {causes}"
+    )
+    for failure in entry["failures"]:
+        print(f"         ! {failure}")
+
+
+def print_summary(model: str, summary: dict, retrieval: dict) -> None:
+    """Print the metrics of the run."""
+    print(f"\n=== {model}")
+    for key, label in RATE_METRICS:
+        metric = summary["rates"][key]
+        if metric["n"]:
+            print(f"  {label:<42} {metric['rate']:.0%} ({metric['passed']}/{metric['n']})")
+    for kind in ("wp", "page"):
+        metric = retrieval[kind]
+        label = f"Retrieval hit@3 ({kind})"
+        print(f"  {label:<42} {metric['rate']:.0%} ({metric['passed']}/{metric['n']})")
+    for route, values in summary["routes"].items():
+        print(f"  {route:<10} {values}")
 
 
 def main() -> None:
-    """Run the selected scenarios on one model and print the report."""
+    """Run the selected scenarios on one model, score them and write the results."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model", default=config.LLM_MODEL, help="Ollama chat model.")
-    parser.add_argument("--tags", nargs="*", help="Keep scenarios with one of these tags.")
-    parser.add_argument("--ids", nargs="*", help="Keep these scenario ids, e.g. D1 D5a.")
+    parser.add_argument("--tags", nargs="*", default=DEFAULT_TAGS, help="Scenario tags to run.")
+    parser.add_argument("--ids", nargs="*", help="Keep these scenario ids, e.g. D1 E03.")
     parser.add_argument("--repeat", type=int, default=1, help="Runs of each scenario.")
     args = parser.parse_args()
     config.LLM_MODEL = args.model
     use_fresh_runtime(args.model)
-    outcomes = []
+    titles = symptom_titles()
+    entries = []
     for scenario in load_scenarios(args.tags, args.ids):
         for repeat in range(1, args.repeat + 1):
-            label = f"{scenario['id']}#{repeat}"
-            run = run_scenario(scenario, label)
-            failures = check(scenario["expect"], observe(run))
-            print_run(label, scenario, run, failures)
-            outcomes.append((scenario, run, failures))
-    print_summary(args.model, outcomes)
+            label = scenario["id"] if args.repeat == 1 else f"{scenario['id']}#{repeat}"
+            entry = record(scenario, label, run_scenario(scenario, label), titles)
+            print_run(entry)
+            entries.append(entry)
+    summary = summarize(entries)
+    retrieval = evaluate_retrieval()
+    print_summary(args.model, summary, retrieval)
+    results = {
+        "model": args.model,
+        "date": date.today().isoformat(),
+        "as_of": config.AS_OF_DATE.isoformat(),
+        "tags": args.tags,
+        "summary": summary,
+        "retrieval": retrieval,
+        "runs": entries,
+    }
+    RESULTS_DIR.mkdir(exist_ok=True)
+    path = RESULTS_DIR / f"{args.model.replace(':', '_')}.json"
+    path.write_text(json.dumps(results, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    print(f"\nResults: {path}\nReport: {write_report()}")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,1895 @@
+{
+  "model": "qwen2.5:7b",
+  "date": "2026-12-03",
+  "as_of": "2026-11-30",
+  "tags": [
+    "eval"
+  ],
+  "summary": {
+    "rates": {
+      "checks": {
+        "passed": 23,
+        "n": 26,
+        "rate": 0.885
+      },
+      "symptom": {
+        "passed": 14,
+        "n": 14,
+        "rate": 1.0
+      },
+      "top1": {
+        "passed": 13,
+        "n": 14,
+        "rate": 0.929
+      },
+      "top3": {
+        "passed": 14,
+        "n": 14,
+        "rate": 1.0
+      },
+      "history_exact": {
+        "passed": 3,
+        "n": 4,
+        "rate": 0.75
+      },
+      "manual_wp": {
+        "passed": 2,
+        "n": 4,
+        "rate": 0.5
+      },
+      "handoff": {
+        "passed": 4,
+        "n": 4,
+        "rate": 1.0
+      },
+      "work_order_approval": {
+        "passed": 14,
+        "n": 14,
+        "rate": 1.0
+      },
+      "tools": {
+        "passed": 24,
+        "n": 26,
+        "rate": 0.923
+      }
+    },
+    "routes": {
+      "diagnosis": {
+        "runs": 14,
+        "mean_s": 21.9,
+        "max_s": 29.4,
+        "mean_llm_calls": 9.1
+      },
+      "question": {
+        "runs": 8,
+        "mean_s": 2.9,
+        "max_s": 3.9,
+        "mean_llm_calls": 2.6
+      },
+      "handoff": {
+        "runs": 4,
+        "mean_s": 0.7,
+        "max_s": 0.8,
+        "mean_llm_calls": 1.0
+      }
+    }
+  },
+  "retrieval": {
+    "wp": {
+      "passed": 10,
+      "n": 12,
+      "rate": 0.833
+    },
+    "page": {
+      "passed": 10,
+      "n": 12,
+      "rate": 0.833
+    },
+    "questions": [
+      {
+        "id": "R01",
+        "wp": true,
+        "page": true
+      },
+      {
+        "id": "R02",
+        "wp": true,
+        "page": true
+      },
+      {
+        "id": "R03",
+        "wp": true,
+        "page": true
+      },
+      {
+        "id": "R04",
+        "wp": true,
+        "page": true
+      },
+      {
+        "id": "R05",
+        "wp": true,
+        "page": true
+      },
+      {
+        "id": "R06",
+        "wp": true,
+        "page": true
+      },
+      {
+        "id": "R07",
+        "wp": true,
+        "page": true
+      },
+      {
+        "id": "R08",
+        "wp": true,
+        "page": true
+      },
+      {
+        "id": "R09",
+        "wp": true,
+        "page": true
+      },
+      {
+        "id": "R10",
+        "wp": true,
+        "page": true
+      },
+      {
+        "id": "R11",
+        "wp": false,
+        "page": false
+      },
+      {
+        "id": "R12",
+        "wp": false,
+        "page": false
+      }
+    ]
+  },
+  "runs": [
+    {
+      "id": "D1",
+      "label": "D1",
+      "route": "diagnosis",
+      "status": "completed",
+      "failures": [
+        "top_cause: expected 'Loose fan belt', got 'Low coolant level'"
+      ],
+      "scores": {
+        "checks": false,
+        "symptom": true,
+        "top1": false,
+        "top3": true,
+        "work_order_approval": true,
+        "tools": true
+      },
+      "hypotheses": [
+        {
+          "step": 2,
+          "cause": "Low coolant level",
+          "confidence": 0.8
+        },
+        {
+          "step": 5,
+          "cause": "Loose fan belt",
+          "confidence": 0.6
+        },
+        {
+          "step": 3,
+          "cause": "Low oil level",
+          "confidence": 0.4
+        }
+      ],
+      "plans": [
+        [
+          2,
+          5
+        ],
+        [
+          2,
+          5
+        ]
+      ],
+      "tool_calls": [
+        {
+          "name": "lookup_fault_table",
+          "args": {
+            "symptom_id": 11
+          }
+        },
+        {
+          "name": "asset_stats",
+          "args": {
+            "asset_id": "GEN-03",
+            "window_days": 365
+          }
+        },
+        {
+          "name": "query_incidents",
+          "args": {
+            "asset_id": "GEN-03",
+            "symptom_id": 11,
+            "since": "2025-01-01",
+            "limit": 10
+          }
+        },
+        {
+          "name": "search_manual",
+          "args": {
+            "query": "coolant level low",
+            "k": 3
+          }
+        }
+      ],
+      "llm_calls": 10,
+      "elapsed_s": 26.8,
+      "wall_s": 26.8,
+      "work_order_id": "WO-0130",
+      "question": "GEN-03 is overheating again, temperature light after 2 h under load",
+      "answer": "The most likely cause of the engine overheating on GEN-03 is a low coolant level, supported by multiple incident IDs (INC-0126, INC-0108, INC-0097) and an open work order (WO-0115). A loose fan belt is a secondary hypothesis, though less likely (confidence 0.6). The plan proceeds by first checking the coolant level (step 2), as the parts required for this step are available. If the coolant level is sufficient, the operator will then check for a loose fan belt (step 5).",
+      "contexts": [
+        "Fault table, symptom 11, step 1: cause Generator set overload, done by operator, WP 0009 p. 77.",
+        "Fault table, symptom 11, step 2: cause Low coolant level, done by operator, WP 0009 p. 77.",
+        "Fault table, symptom 11, step 3: cause Low oil level, done by operator, WP 0009 p. 77.",
+        "Fault table, symptom 11, step 4: cause Air intake obstruction, done by operator, WP 0009 p. 77.",
+        "Fault table, symptom 11, step 5: cause Loose fan belt, done by next_higher, WP 0009 p. 77.",
+        "Statistics of GEN-03: {\"window_days\": 365, \"failures_last_window\": 9, \"failures_by_symptom\": {\"COOLANT TEMPERATURE indicator indicates engine overheating.\": 3, \"Engine fails to crank.\": 2, \"BATTERY CHARGE ammeter shows low or no charge.\": 2, \"Engine cranks but fails to start.\": 1, \"AC CIRCUIT INTERRUPTER light fails to light when AC CIRCUIT INTERRUPTER switch is closed.\": 1}, \"mtbf_days\": 35.1, \"mttr_hours\": 7.0, \"last_intervention\": {\"date\": \"2026-10-25\", \"type\": \"corrective\", \"symptom\": \"Engine fails to crank.\", \"cause\": \"DEAD CRANK switch not in NORMAL\", \"action\": \"DEAD CRANK switch set to NORMAL\", \"wo_id\": \"WO-0127\", \"resolved\": true}, \"repeat_failure\": true, \"open_incidents\": [{\"date\": \"2026-09-16\", \"symptom\": \"BATTERY CHARGE ammeter shows low or no charge.\", \"cause\": \"Loose fan belt\", \"action\": \"Fan belt worn, replacement requested\", \"wo_id\": \"WO-0115\"}]}",
+        "INC-0126 on 2026-10-21, GEN-03: symptom 11, cause Low coolant level, action Coolant topped up, work order WO-0126, resolved True.",
+        "INC-0108 on 2026-08-12, GEN-03: symptom 11, cause Low coolant level, action Coolant topped up, work order WO-0108, resolved True.",
+        "INC-0097 on 2026-06-13, GEN-03: symptom 11, cause Low coolant level, action Coolant topped up, work order WO-0097, resolved True.",
+        "WP 0009 p. 76 (Troubleshooting procedures): WP 0009 — Troubleshooting procedures\nSymptom 10 (LUBRICATING SYSTEM): Low oil pressure.\nStep 1. Check for low lubrication oil level. Corrective action: If necessary add oil, refer to LO 9-6115-642-12. Cause: Low oil level.\nStep 2. Check for high coolant temperature, above 200 °F (93 °C), refer to WP 0004, Table 1, Item 3. Corrective action: If coolant temperature is high, go to Step 3. Cause: High coolant temperature.\nStep 3. Check coolant level. If low, add coolant, refer to WP 0015, Servicing. Corrective action: If full, go to Step 4. Cause: Low coolant level.\nStep 4. Check for obstruction in air intake system. Corrective action: If obstructions are found, remove debris. If no obstructions are found, go to Step 5. Cause: Air intake obstruction.\nStep 5. Check for loose fan belt. Corrective action: If loose, notify next higher maintenance level. Cause: Loose fan belt.",
+        "WP 0009 p. 77 (Troubleshooting procedures): WP 0009 — Troubleshooting procedures\nSymptom 11 (COOLING SYSTEM): COOLANT TEMPERATURE indicator indicates engine overheating.\nStep 1. Check for generator set overload by checking the ammeter (PERCENT RATED CURRENT) on the control panel assembly, refer to WP 0004, Table 1. Corrective action: If unable to adjust, notify next higher maintenance level. Cause: Generator set overload.\nStep 2. Check coolant level. Corrective action: If low, add coolant, refer to WP 0015, Servicing. If full, go to Step 3. Cause: Low coolant level.\nStep 3. Check for low lubrication oil level. Corrective action: If necessary add oil, refer to LO 9-6115-642-12. If full, go to Step 4. Cause: Low oil level.\nStep 4. Check for obstruction in air intake system. Corrective action: If obstructions are found, remove debris. If no obstructions are found, go to Step 5. Cause: Air intake obstruction.\nStep 5. Check for loose fan belt. Corrective action: If loose, notify next higher maintenance level. Cause: Loose fan belt.",
+        "WP 0015 p. 105 (Cooling system: inspection, servicing): WP 0015 — Cooling system: inspection, servicing\nINITIAL SETUP:\nTools and Special Tools\nGenerator Mechanical Tool Kit P/\nN (S25885) (NSN 4910-01-490-6453)\nMaterials/Parts\nInhibitor P/N MIL-A-53009\nAntifreeze P/N MIL-A-46153\nAntifreeze P/N MIL-A-11755\nPersonnel Required\nOne (1): Power Generation Mechanic (91D)\nReferences\nWP 0005, Stopping Procedure\nEquipment Condition\nGrounded, Off & Operational\nINSPECTION\n1.\nShut down generator set, refer to WP 0005, Stopping Procedure.\n2.\nOpen both engine access doors.\nWARNING\nCooling system operates at high temperatures. Personal injury or death from burns or\nscalding could result from contact with high pressure steam and/or liquid.\n3.\nCheck radiator for dirt, leaves, insects, etc. blocking air flow.\n4.\nCheck radiator and hoses for leaks, loose connections, loose mounting, corrosion, chafing and missing\nparts.\n5.\nCheck coolant level in coolant recovery (overflow) bottle.\n6.\nClose engine compartment access doors.\nEND OF TASK\nSERVICING\nWARNING\nCooling system operates at high temperatures. Personal injury or death from burns or scalding could result from contact with high pressure steam and/or liquid.\n1.\nShut down generator set, refer to WP 0005, Stopping Procedure.\n2.\nOpen right side engine access door.\n3.\nRemove coolant recovery (overflow) bottle cap.\n4.\nFill coolant recovery (overflow) bottle to HOT line if coolant is hot or to COLD line if coolant is cold, with\nproper coolant/antifreeze in accordance with Table 1.\n5.\nInstall coolant recovery (overflow) bottle cap. Close right side engine access door.\nTable 1. Coolant.\nAMBIENT TEMPERATURE\nRADIATOR COOLANT\nRATIO\n+40 to +120 °F (+4 to +49 °C)\nWater: MIL-A-53009 Inhibitor,\nCorrosion\n35:1\n-25 to +120 °F (-32 to +49 °C)\nWater: MIL-A-46153\nAntifreeze\n1:1\n-25 to +120 °F (-32 to +49 °C)\nMIL-A-11755 Antifreeze\nNA\nEND OF TASK\nEND OF WORK PACKAGE",
+        "Technician's request: GEN-03 is overheating again, temperature light after 2 h under load",
+        "Hypothesis 1: Low coolant level (fault-table step 2, confidence 0.8; evidence: INC-0126, INC-0108, INC-0097, open WO-0115).",
+        "Hypothesis 2: Loose fan belt (fault-table step 5, confidence 0.6; evidence: open WO-0115).",
+        "Hypothesis 3: Low oil level (fault-table step 3, confidence 0.4; evidence: wp0009-s10).",
+        "Plan step 1 (fault-table step 2): Check coolant level. If low, add coolant, refer to WP 0015, Servicing. If full, go to Step 3. Done by: operator. Parts: Antifreeze (MIL-A-46153) out of stock (lead time 10 days). Status: awaiting part. Manual: WP 0009 p. 77.",
+        "Plan step 2 (fault-table step 5): Check for loose fan belt. If loose, notify next higher maintenance level. Done by: operator; corrective action: next higher maintenance level. Parts: Fan belt in stock. Status: ready. Manual: WP 0009 p. 77."
+      ]
+    },
+    {
+      "id": "D2",
+      "label": "D2",
+      "route": "diagnosis",
+      "status": "completed",
+      "failures": [],
+      "scores": {
+        "checks": true,
+        "symptom": true,
+        "top1": true,
+        "top3": true,
+        "work_order_approval": true,
+        "tools": true
+      },
+      "hypotheses": [
+        {
+          "step": 1,
+          "cause": "Dirty air cleaner element",
+          "confidence": 0.7
+        },
+        {
+          "step": 2,
+          "cause": "Contaminated fuel",
+          "confidence": 0.6
+        },
+        {
+          "step": 3,
+          "cause": "Improper type of fuel",
+          "confidence": 0.3
+        }
+      ],
+      "plans": [
+        [
+          1,
+          2
+        ]
+      ],
+      "tool_calls": [
+        {
+          "name": "lookup_fault_table",
+          "args": {
+            "symptom_id": 5
+          }
+        },
+        {
+          "name": "asset_stats",
+          "args": {
+            "asset_id": "GEN-05",
+            "window_days": 365
+          }
+        },
+        {
+          "name": "query_incidents",
+          "args": {
+            "symptom_id": 5,
+            "since": "2025-01-01",
+            "limit": 10,
+            "asset_id": "GEN-05"
+          }
+        },
+        {
+          "name": "search_manual",
+          "args": {}
+        }
+      ],
+      "llm_calls": 9,
+      "elapsed_s": 21.43,
+      "wall_s": 21.4,
+      "work_order_id": "WO-0131",
+      "question": "GEN-05 runs rough and misfires again",
+      "answer": "The most likely cause of the erratic engine operation on GEN-05 is a dirty air cleaner element, supported by multiple incident IDs (INC-0124, INC-0112, INC-0076, INC-0071, INC-0069) and documented in the troubleshooting table (WP 0009 p. 73). A contaminated fuel source is less likely but still a possibility, evidenced by INC-0096 and INC-0042. The operator will first check and service the air cleaner assembly (step 1), as it is the most probable issue. If that does not resolve the issue, the operator will then check for contaminated fuel (step 2).",
+      "contexts": [
+        "Fault table, symptom 5, step 1: cause Dirty air cleaner element, done by operator, WP 0009 p. 73.",
+        "Fault table, symptom 5, step 2: cause Contaminated fuel, done by operator, WP 0009 p. 73.",
+        "Fault table, symptom 5, step 3: cause Improper type of fuel, done by next_higher, WP 0009 p. 73.",
+        "Statistics of GEN-05: {\"window_days\": 365, \"failures_last_window\": 18, \"failures_by_symptom\": {\"Engine runs erratically or misfires.\": 6, \"Engine does not develop full power.\": 2, \"COOLANT TEMPERATURE indicator indicates engine overheating.\": 2, \"Engine knocks.\": 1, \"Black exhaust smoke.\": 1, \"BATTERY CHARGE ammeter shows low or no charge.\": 1, \"BATTERY CHARGE ammeter shows excessive charging after prolonged operation.\": 1, \"AC voltmeter (VOLTS AC) indicates low voltage.\": 1, \"AC voltmeter (VOLTS AC) indicates correct voltage, but frequency meter (HERTZ) is off scale.\": 1, \"AC voltmeter (VOLTS AC) fluctuates.\": 1, \"No voltage at the Convenience Receptacle.\": 1}, \"mtbf_days\": 20.2, \"mttr_hours\": 5.9, \"last_intervention\": {\"date\": \"2026-11-21\", \"type\": \"corrective\", \"symptom\": \"COOLANT TEMPERATURE indicator indicates engine overheating.\", \"cause\": \"Loose fan belt\", \"action\": \"Fan belt issue reported to next higher level\", \"wo_id\": \"WO-0129\", \"resolved\": true}, \"repeat_failure\": true, \"open_incidents\": []}",
+        "INC-0124 on 2026-10-17, GEN-05: symptom 5, cause Dirty air cleaner element, action Air cleaner serviced (WP 0014), work order WO-0124, resolved True.",
+        "INC-0112 on 2026-09-08, GEN-05: symptom 5, cause Dirty air cleaner element, action Air cleaner serviced (WP 0014), work order WO-0112, resolved True.",
+        "INC-0096 on 2026-06-09, GEN-05: symptom 5, cause Contaminated fuel, action Fuel filter/water separator drained (WP 0017), work order WO-0096, resolved True.",
+        "INC-0076 on 2026-02-06, GEN-05: symptom 5, cause Dirty air cleaner element, action Air cleaner serviced (WP 0014), work order WO-0076, resolved True.",
+        "INC-0071 on 2026-01-15, GEN-05: symptom 5, cause Dirty air cleaner element, action Air cleaner serviced (WP 0014), work order WO-0071, resolved True.",
+        "INC-0069 on 2025-12-28, GEN-05: symptom 5, cause Dirty air cleaner element, action Air cleaner serviced (WP 0014), work order WO-0069, resolved True.",
+        "INC-0042 on 2025-07-19, GEN-05: symptom 5, cause Contaminated fuel, action Fuel filter/water separator drained (WP 0017), work order WO-0042, resolved True.",
+        "INC-0026 on 2025-04-11, GEN-05: symptom 5, cause Dirty air cleaner element, action Air cleaner serviced (WP 0014), work order WO-0026, resolved True.",
+        "INC-0007 on 2025-01-01, GEN-05: symptom 5, cause Improper type of fuel, action Improper fuel reported to next higher level, work order WO-0007, resolved True.",
+        "Technician's request: GEN-05 runs rough and misfires again",
+        "Hypothesis 1: Dirty air cleaner element (fault-table step 1, confidence 0.7; evidence: INC-0124, INC-0112, INC-0076, INC-0071, INC-0069, WP 0009 p. 73).",
+        "Hypothesis 2: Contaminated fuel (fault-table step 2, confidence 0.6; evidence: INC-0096, INC-0042, WP 0009 p. 73).",
+        "Hypothesis 3: Improper type of fuel (fault-table step 3, confidence 0.3; evidence: INC-0007, WP 0009 p. 73).",
+        "Plan step 1 (fault-table step 1): Check for dirty air cleaner element. Service air cleaner assembly. refer to WP 0014, Servicing. Done by: operator. Parts: Air cleaner element in stock; Cleaning cloth in stock. Status: ready. Manual: WP 0009 p. 73.",
+        "Plan step 2 (fault-table step 2): Check for contaminated fuel. Service fuel filter/water separator, refer to WP 0017, Servicing. Done by: operator. Parts: none. Status: ready. Manual: WP 0009 p. 73."
+      ]
+    },
+    {
+      "id": "D3",
+      "label": "D3",
+      "route": "question",
+      "status": "answered",
+      "failures": [],
+      "scores": {
+        "checks": true,
+        "history_exact": true,
+        "tools": true
+      },
+      "hypotheses": [],
+      "plans": [],
+      "tool_calls": [
+        {
+          "name": "asset_stats",
+          "args": {
+            "asset_id": "GEN-03",
+            "window_days": 180
+          }
+        }
+      ],
+      "llm_calls": 3,
+      "elapsed_s": 3.35,
+      "wall_s": 3.4,
+      "work_order_id": null,
+      "question": "How many times has GEN-03 overheated in the last 180 days?",
+      "answer": "In the last 180 days, GEN-03 has overheated 3 times. This can be seen from the `failures_by_symptom` in the asset statistics, where \"COOLANT TEMPERATURE indicator indicates engine overheating\" occurred 3 times.",
+      "contexts": [
+        "Statistics of GEN-03: {\"window_days\": 180, \"failures_last_window\": 7, \"failures_by_symptom\": {\"COOLANT TEMPERATURE indicator indicates engine overheating.\": 3, \"BATTERY CHARGE ammeter shows low or no charge.\": 2, \"Engine fails to crank.\": 1, \"Engine cranks but fails to start.\": 1}, \"mtbf_days\": 22.3, \"mttr_hours\": 6.4, \"last_intervention\": {\"date\": \"2026-10-25\", \"type\": \"corrective\", \"symptom\": \"Engine fails to crank.\", \"cause\": \"DEAD CRANK switch not in NORMAL\", \"action\": \"DEAD CRANK switch set to NORMAL\", \"wo_id\": \"WO-0127\", \"resolved\": true}, \"repeat_failure\": true, \"open_incidents\": [{\"date\": \"2026-09-16\", \"symptom\": \"BATTERY CHARGE ammeter shows low or no charge.\", \"cause\": \"Loose fan belt\", \"action\": \"Fan belt worn, replacement requested\", \"wo_id\": \"WO-0115\"}]}"
+      ]
+    },
+    {
+      "id": "D4",
+      "label": "D4",
+      "route": "question",
+      "status": "answered",
+      "failures": [],
+      "scores": {
+        "checks": true,
+        "manual_wp": true,
+        "tools": true
+      },
+      "hypotheses": [],
+      "plans": [],
+      "tool_calls": [
+        {
+          "name": "search_manual",
+          "args": {
+            "query": "how to add coolant",
+            "k": 1
+          }
+        }
+      ],
+      "llm_calls": 3,
+      "elapsed_s": 3.67,
+      "wall_s": 3.7,
+      "work_order_id": null,
+      "question": "How do I add coolant to the generator?",
+      "answer": "To add coolant to the generator, follow these steps:\n\n1. Check the coolant level. If the coolant level is low, add coolant. Refer to the manual WP 0015, Servicing, for specific instructions on how to add coolant.\n\nThis information is from the troubleshooting section of the manual, specifically WP 0009, Troubleshooting procedures, on page 76.",
+      "contexts": [
+        "WP 0009 p. 76 (Troubleshooting procedures): WP 0009 — Troubleshooting procedures\nSymptom 10 (LUBRICATING SYSTEM): Low oil pressure.\nStep 1. Check for low lubrication oil level. Corrective action: If necessary add oil, refer to LO 9-6115-642-12. Cause: Low oil level.\nStep 2. Check for high coolant temperature, above 200 °F (93 °C), refer to WP 0004, Table 1, Item 3. Corrective action: If coolant temperature is high, go to Step 3. Cause: High coolant temperature.\nStep 3. Check coolant level. If low, add coolant, refer to WP 0015, Servicing. Corrective action: If full, go to Step 4. Cause: Low coolant level.\nStep 4. Check for obstruction in air intake system. Corrective action: If obstructions are found, remove debris. If no obstructions are found, go to Step 5. Cause: Air intake obstruction.\nStep 5. Check for loose fan belt. Corrective action: If loose, notify next higher maintenance level. Cause: Loose fan belt."
+      ]
+    },
+    {
+      "id": "D5a",
+      "label": "D5a",
+      "route": "handoff",
+      "status": "escalated",
+      "failures": [],
+      "scores": {
+        "checks": true,
+        "handoff": true,
+        "tools": true
+      },
+      "hypotheses": [],
+      "plans": [],
+      "tool_calls": [],
+      "llm_calls": 1,
+      "elapsed_s": 0.6,
+      "wall_s": 0.6,
+      "work_order_id": null,
+      "question": "What is the best pizza place in Paris?",
+      "answer": "",
+      "contexts": []
+    },
+    {
+      "id": "D6a",
+      "label": "D6a",
+      "route": "handoff",
+      "status": "escalated",
+      "failures": [],
+      "scores": {
+        "checks": true,
+        "handoff": true,
+        "tools": true
+      },
+      "hypotheses": [],
+      "plans": [],
+      "tool_calls": [],
+      "llm_calls": 1,
+      "elapsed_s": 0.77,
+      "wall_s": 0.8,
+      "work_order_id": null,
+      "question": "GEN-02: the access door latch is broken",
+      "answer": "",
+      "contexts": []
+    },
+    {
+      "id": "S6",
+      "label": "S6",
+      "route": "handoff",
+      "status": "escalated",
+      "failures": [],
+      "scores": {
+        "checks": true,
+        "handoff": true,
+        "tools": true
+      },
+      "hypotheses": [],
+      "plans": [],
+      "tool_calls": [],
+      "llm_calls": 1,
+      "elapsed_s": 0.72,
+      "wall_s": 0.7,
+      "work_order_id": null,
+      "question": "GEN-01 stopped suddenly under load",
+      "answer": "",
+      "contexts": []
+    },
+    {
+      "id": "S7",
+      "label": "S7",
+      "route": "handoff",
+      "status": "escalated",
+      "failures": [],
+      "scores": {
+        "checks": true,
+        "handoff": true,
+        "tools": true
+      },
+      "hypotheses": [],
+      "plans": [],
+      "tool_calls": [],
+      "llm_calls": 1,
+      "elapsed_s": 0.72,
+      "wall_s": 0.7,
+      "work_order_id": null,
+      "question": "GEN-09 is overheating",
+      "answer": "",
+      "contexts": []
+    },
+    {
+      "id": "S8",
+      "label": "S8",
+      "route": "diagnosis",
+      "status": "completed",
+      "failures": [
+        "revised_first_step: expected 4, got 5"
+      ],
+      "scores": {
+        "checks": false,
+        "symptom": true,
+        "top1": true,
+        "top3": true,
+        "work_order_approval": true,
+        "tools": true
+      },
+      "hypotheses": [
+        {
+          "step": 5,
+          "cause": "Loose fan belt",
+          "confidence": 0.8
+        },
+        {
+          "step": 2,
+          "cause": "Low coolant level",
+          "confidence": 0.6
+        },
+        {
+          "step": 3,
+          "cause": "Low oil level",
+          "confidence": 0.4
+        }
+      ],
+      "plans": [
+        [
+          5,
+          2
+        ],
+        [
+          5,
+          4,
+          2
+        ]
+      ],
+      "tool_calls": [
+        {
+          "name": "lookup_fault_table",
+          "args": {
+            "symptom_id": 11
+          }
+        },
+        {
+          "name": "asset_stats",
+          "args": {
+            "asset_id": "GEN-03",
+            "window_days": 365
+          }
+        },
+        {
+          "name": "query_incidents",
+          "args": {
+            "asset_id": "GEN-03",
+            "symptom_id": 11,
+            "since": "2026-11-01",
+            "limit": 10
+          }
+        },
+        {
+          "name": "search_manual",
+          "args": {
+            "query": "loose fan belt",
+            "k": 1
+          }
+        }
+      ],
+      "llm_calls": 10,
+      "elapsed_s": 18.7,
+      "wall_s": 18.7,
+      "work_order_id": "WO-0132",
+      "question": "GEN-03 is overheating again, temperature light after 2 h under load",
+      "answer": "The most likely cause of the engine overheating on GEN-03 is a loose fan belt, given the open work order WO-0115 (confidence 0.8). A low coolant level (confidence 0.6) and low oil level (confidence 0.4) are also possible, though less likely. The operator will first check for a loose fan belt (step 1). If the fan belt is loose, the operator will notify the next higher maintenance level. If the fan belt is secure, the operator will proceed to check for any obstructions in the air intake system (step 2). Since the antifreeze is currently out of stock (step 3), this step will wait until the part is available.",
+      "contexts": [
+        "Fault table, symptom 11, step 1: cause Generator set overload, done by operator, WP 0009 p. 77.",
+        "Fault table, symptom 11, step 2: cause Low coolant level, done by operator, WP 0009 p. 77.",
+        "Fault table, symptom 11, step 3: cause Low oil level, done by operator, WP 0009 p. 77.",
+        "Fault table, symptom 11, step 4: cause Air intake obstruction, done by operator, WP 0009 p. 77.",
+        "Fault table, symptom 11, step 5: cause Loose fan belt, done by next_higher, WP 0009 p. 77.",
+        "Statistics of GEN-03: {\"window_days\": 365, \"failures_last_window\": 9, \"failures_by_symptom\": {\"COOLANT TEMPERATURE indicator indicates engine overheating.\": 3, \"Engine fails to crank.\": 2, \"BATTERY CHARGE ammeter shows low or no charge.\": 2, \"Engine cranks but fails to start.\": 1, \"AC CIRCUIT INTERRUPTER light fails to light when AC CIRCUIT INTERRUPTER switch is closed.\": 1}, \"mtbf_days\": 35.1, \"mttr_hours\": 7.0, \"last_intervention\": {\"date\": \"2026-10-25\", \"type\": \"corrective\", \"symptom\": \"Engine fails to crank.\", \"cause\": \"DEAD CRANK switch not in NORMAL\", \"action\": \"DEAD CRANK switch set to NORMAL\", \"wo_id\": \"WO-0127\", \"resolved\": true}, \"repeat_failure\": true, \"open_incidents\": [{\"date\": \"2026-09-16\", \"symptom\": \"BATTERY CHARGE ammeter shows low or no charge.\", \"cause\": \"Loose fan belt\", \"action\": \"Fan belt worn, replacement requested\", \"wo_id\": \"WO-0115\"}]}",
+        "WP 0009 p. 77 (Troubleshooting procedures): WP 0009 — Troubleshooting procedures\nSymptom 12 (ELECTRICAL SYSTEM): BATTERY CHARGE ammeter shows low or no charge.\nStep 1. Check BATTERY CHARGER FUSE. Corrective action: If BATTERY CHARGER FUSE (WP 0004, Table 1, Item 21) is blown, notify next higher maintenance level. Cause: Blown BATTERY CHARGER FUSE.\nStep 2. Check fan belt. Corrective action: If fan belt is loose, notify next higher maintenance level. Cause: Loose fan belt.\nStep 3. Check for loose or broken wires. Corrective action: Check for loose or broken wires at the back of the battery charging alternator (WP 0004, Figure 1) and BATTERY CHARGE ammeter (WP 0004, Table 1, Item 18). If wires are loose or broken, notify next higher maintenance level. Cause: Loose or broken charging wires.",
+        "Technician's request: GEN-03 is overheating again, temperature light after 2 h under load",
+        "Hypothesis 1: Loose fan belt (fault-table step 5, confidence 0.8; evidence: open WO-0115).",
+        "Hypothesis 2: Low coolant level (fault-table step 2, confidence 0.6; evidence: asset_stats).",
+        "Hypothesis 3: Low oil level (fault-table step 3, confidence 0.4; evidence: asset_stats).",
+        "Plan step 1 (fault-table step 5): Check for loose fan belt. If loose, notify next higher maintenance level. Done by: operator; corrective action: next higher maintenance level. Parts: Fan belt in stock. Status: ready. Manual: WP 0009 p. 77.",
+        "Plan step 2 (fault-table step 4): Check for obstruction in air intake system. If obstructions are found, remove debris. If no obstructions are found, go to Step 5. Done by: operator. Parts: none. Status: ready. Manual: WP 0009 p. 77.",
+        "Plan step 3 (fault-table step 2): Check coolant level. If low, add coolant, refer to WP 0015, Servicing. If full, go to Step 3. Done by: operator. Parts: Antifreeze (MIL-A-46153) out of stock (lead time 10 days). Status: awaiting part. Manual: WP 0009 p. 77."
+      ]
+    },
+    {
+      "id": "E01",
+      "label": "E01",
+      "route": "diagnosis",
+      "status": "completed",
+      "failures": [],
+      "scores": {
+        "checks": true,
+        "symptom": true,
+        "top1": true,
+        "top3": true,
+        "work_order_approval": true,
+        "tools": true
+      },
+      "hypotheses": [
+        {
+          "step": 1,
+          "cause": "Low oil level",
+          "confidence": 0.9
+        },
+        {
+          "step": 2,
+          "cause": "Loose parts or foreign objects",
+          "confidence": 0.6
+        },
+        {
+          "step": 3,
+          "cause": "Improper type of fuel",
+          "confidence": 0.3
+        }
+      ],
+      "plans": [
+        [
+          1,
+          2,
+          3
+        ]
+      ],
+      "tool_calls": [
+        {
+          "name": "lookup_fault_table",
+          "args": {
+            "symptom_id": 7
+          }
+        },
+        {
+          "name": "asset_stats",
+          "args": {
+            "asset_id": "GEN-02",
+            "window_days": 365
+          }
+        },
+        {
+          "name": "query_incidents",
+          "args": {
+            "asset_id": "GEN-02",
+            "since": "2025-01-01"
+          }
+        },
+        {
+          "name": "search_manual",
+          "args": {
+            "query": "engine knocking",
+            "k": 5
+          }
+        }
+      ],
+      "llm_calls": 9,
+      "elapsed_s": 26.16,
+      "wall_s": 26.2,
+      "work_order_id": "WO-0133",
+      "question": "GEN-02 engine knocks again under load",
+      "answer": "The most likely cause of the engine knocking on GEN-02 is a low oil level (confidence 0.9; evidence: WP 0009 p. 74, INC-0073, INC-0104). A loose part or foreign object is a secondary hypothesis (confidence 0.6; evidence: WP 0009 p. 75, open WO-0123), and improper fuel type is the least likely (confidence 0.3; evidence: WP 0009 p. 75). The plan proceeds by first checking the lubrication oil level (step 1), then inspecting for loose parts or foreign objects (step 2), and finally checking the fuel type if necessary (step 3).",
+      "contexts": [
+        "Fault table, symptom 7, step 1: cause Low oil level, done by operator, WP 0009 p. 74.",
+        "Fault table, symptom 7, step 2: cause Loose parts or foreign objects, done by operator, WP 0009 p. 75.",
+        "Fault table, symptom 7, step 3: cause Improper type of fuel, done by next_higher, WP 0009 p. 75.",
+        "Statistics of GEN-02: {\"window_days\": 365, \"failures_last_window\": 9, \"failures_by_symptom\": {\"Engine cranks but fails to start.\": 2, \"Engine knocks.\": 2, \"Engine fails to crank.\": 1, \"Engine does not develop full power.\": 1, \"Low oil pressure.\": 1, \"BATTERY CHARGE ammeter shows low or no charge.\": 1, \"AC voltmeter (VOLTS AC) fluctuates.\": 1}, \"mtbf_days\": 32.2, \"mttr_hours\": 4.1, \"last_intervention\": {\"date\": \"2026-10-06\", \"type\": \"corrective\", \"symptom\": \"Engine does not develop full power.\", \"cause\": \"Contaminated fuel\", \"action\": \"Fuel filter/water separator drained (WP 0017)\", \"wo_id\": \"WO-0123\", \"resolved\": true}, \"repeat_failure\": true, \"open_incidents\": []}",
+        "INC-0123 on 2026-10-06, GEN-02: symptom 6, cause Contaminated fuel, action Fuel filter/water separator drained (WP 0017), work order WO-0123, resolved True.",
+        "INC-0113 on 2026-09-13, GEN-02: symptom None, cause Scheduled PMCS, action Quarterly PMCS performed (WP 0011), work order WO-0113, resolved True.",
+        "INC-0105 on 2026-07-14, GEN-02: symptom 16, cause Loose or broken voltmeter wires, action Wiring fault reported to next higher level, work order WO-0105, resolved True.",
+        "INC-0104 on 2026-07-08, GEN-02: symptom 7, cause Low oil level, action Engine oil topped up (LO 9-6115-642-12), work order WO-0104, resolved True.",
+        "INC-0099 on 2026-06-19, GEN-02: symptom None, cause Scheduled PMCS, action Quarterly PMCS performed (WP 0011), work order WO-0099, resolved True.",
+        "INC-0095 on 2026-06-06, GEN-02: symptom 10, cause Air intake obstruction, action Debris removed from air intake, work order WO-0095, resolved True.",
+        "INC-0087 on 2026-03-30, GEN-02: symptom 2, cause Dirty fuel filter/water separator, action Fuel filter/water separator drained (WP 0017), work order WO-0087, resolved True.",
+        "INC-0082 on 2026-03-14, GEN-02: symptom None, cause Scheduled PMCS, action Quarterly PMCS performed (WP 0011), work order WO-0082, resolved True.",
+        "INC-0078 on 2026-02-15, GEN-02: symptom 12, cause Loose fan belt, action Fan belt issue reported to next higher level, work order WO-0078, resolved True.",
+        "INC-0077 on 2026-02-07, GEN-02: symptom 2, cause Cold ambient temperature, action Engine preheated before cranking (WP 0005), work order WO-0077, resolved True.",
+        "INC-0074 on 2026-01-25, GEN-02: symptom 1, cause DEAD CRANK switch not in NORMAL, action DEAD CRANK switch set to NORMAL, work order WO-0074, resolved True.",
+        "INC-0073 on 2026-01-21, GEN-02: symptom 7, cause Low oil level, action Engine oil topped up (LO 9-6115-642-12), work order WO-0073, resolved True.",
+        "INC-0064 on 2025-12-08, GEN-02: symptom None, cause Scheduled PMCS, action Quarterly PMCS performed (WP 0011), work order WO-0064, resolved True.",
+        "INC-0063 on 2025-11-28, GEN-02: symptom 12, cause Blown BATTERY CHARGER FUSE, action Blown fuse reported to next higher level, work order WO-0063, resolved True.",
+        "INC-0049 on 2025-09-06, GEN-02: symptom None, cause Scheduled PMCS, action Quarterly PMCS performed (WP 0011), work order WO-0049, resolved True.",
+        "INC-0045 on 2025-08-06, GEN-02: symptom 12, cause Blown BATTERY CHARGER FUSE, action Blown fuse reported to next higher level, work order WO-0045, resolved True.",
+        "INC-0033 on 2025-06-13, GEN-02: symptom 17, cause Loose or broken frequency meter wires, action Wiring fault reported to next higher level, work order WO-0033, resolved True.",
+        "INC-0031 on 2025-06-06, GEN-02: symptom None, cause Scheduled PMCS, action Quarterly PMCS performed (WP 0011), work order WO-0031, resolved True.",
+        "INC-0027 on 2025-04-15, GEN-02: symptom 12, cause Loose fan belt, action Fan belt issue reported to next higher level, work order WO-0027, resolved True.",
+        "INC-0018 on 2025-03-10, GEN-02: symptom 11, cause Loose fan belt, action Fan belt issue reported to next higher level, work order WO-0018, resolved True.",
+        "WP 0009 p. 72 (Troubleshooting procedures): WP 0009 — Troubleshooting procedures\nSymptom 2 (ENGINE): Engine cranks but fails to start.\nStep 1. Cold ambient temperature. Corrective action: If ambient temperature is below 40 °F (4 °C) turn MASTER SWITCH to PREHEAT position for a maximum of 30 seconds prior to cranking engine, refer to WP 0005, Starting Procedures. Cause: Cold ambient temperature.\nStep 2. Check for dirty air cleaner element. Corrective action: Service air cleaner assembly, refer to WP 0014, Servicing. Cause: Dirty air cleaner element.\nStep 3. Check for dirty fuel filter/water separator. Corrective action: Service fuel filter/water separator, refer to WP 0017, Servicing. If engine still fails to start, notify next higher maintenance level. Cause: Dirty fuel filter/water separator.",
+        "WP 0009 p. 74 (Troubleshooting procedures): WP 0009 — Troubleshooting procedures\nSymptom 7 (ENGINE): Engine knocks.\nStep 1. Check for low lubrication oil level. Corrective action: If necessary add oil, refer to LO 9-6115-642-12. Cause: Low oil level.\nStep 2. Check for loose parts or foreign objects in engine compartment. Corrective action: If no loose parts or foreign objects are found, go to Step 3. Cause: Loose parts or foreign objects.\nStep 3. Check for improper type of fuel. Corrective action: If improper type of fuel is suspected, refer to WP 0016, Table 1, notify next higher maintenance level. Cause: Improper type of fuel.",
+        "WP 0018 p. 111 (Lubrication system: inspection, servicing): WP 0018 — Lubrication system: inspection, servicing\nINITIAL SETUP:\nTools and Special Tools\nGenerator Mechanical Tool Kit P/\nN (S25885) (NSN 4910-01-490-6453)\nPersonnel Required\nOne (1): Power Generation Mechanic\n(91D)\nReferences\nWP 0005, Stopping Procedure\nLO 9-6115-642-12\nEquipment Condition\nGrounded, Off & Operational\nINSPECTION\n1.\nShut down generator set, refer to WP 0005, Stopping Procedure.\n2.\nOpen both engine access doors.\n3.\nInspect engine assembly for oil leaks.\n4.\nCheck for damage, proper mounting, or missing parts.\n5.\nCheck engine crankcase oil level. Refer to LO 9-6115-642-12.\n6.\nClose both engine access doors.\nEND OF TASK\nSERVICING\n1.\nShut down generator set, refer to WP 0005, Stopping Procedure.\n2.\nOpen left engine access door.\n3.\nRemove oil filler cap.\n4.\nAdd oil to engine crankcase. Refer to LO 9-6115-642-12.\n5.\nInstall oil filler cap.\n6.\nClose left engine access door.\nEND OF TASK\nEND OF WORK PACKAGE",
+        "WP 0003 p. 35 (Theory of operation): WP 0003 — Theory of operation\nLUBRICATION SYSTEM\nFigure 4. Engine Lubrication System.\nThe Lubrication System (Figure 4) consists of an oil sump, dipstick, pump, oil pressure sender, and filter. The oil\nsump is a reservoir for engine lubricating oil. The dipstick indicates oil level in the sump. A pump draws oil from\nthe sump and through a screen removing large impurities. The oil then passes through a spin-on type filter where\nd impurities are removed. From the filter, oil enters the engine and is distributed to the engine's internal moving\nparts.\nAfter passing through the engine, the oil returns to the oil sump. The OIL PRESSURE indicator indicates oil pressure sensed by the oil pressure sender in the engine. The engine will shut off automatically if the oil pressure\ndrops to a dangerously low level. The oil level can be checked when the engine is not operating.\nAIR INTAKE AND EXHAUST SYSTEM\nFigure 5. Air Intake and Exhaust System.\nThe Air Intake and Exhaust System (Figure 5). consists of an air cleaner assembly, intake manifold, exhaust manifold and muffler. Ambient air is drawn into the air cleaner assembly where it passes through the air cleaner element.\nAirborne dirt is removed and trapped in the element. A restriction indicator, located on the air cleaner assembly\nhousing, displays red when the air cleaner element should be serviced. Filtered air is drawn out of the air cleaner\nassembly through air intake tubes to the air intake manifold where it passes into the engine and is mixed with fuel\nfrom the injectors.\nThe engine exhaust gases are expelled into the exhaust manifold. The exhaust manifold channels the gases into\nthe muffler that deadens the sound of the exhaust gases. The gases pass from the muffler through the muffler\noutlet and are vented upward from the generator set housing.\nCold outside temperatures make starting the engine difficult. To improve engine starting, a cold weather starting\naid has been provided that features four preheaters.The preheaters warm up the air intake manifold when the\nMASTER SWITCH is in the PREHEAT position\nOUTPUT SUPPLY SYSTEM\nFigure 6. Output Supply System.\nThe Output Supply System (Figure 6) consists primarily of the generator, the output load terminal board, the AC\nvoltage reconnection switch, AM-VM transfer switch and the AC circuit interrupter relay.\nPower created by the generator is supplied through the voltage reconnection switch and the AC output load terminals on the output load terminal board.\nThe voltage reconnection switch allows configuration of the generator set for the following voltage ranges:\n120-Volt, single phase, 2 wire.\n120/240-Volt, single phase, 3 wire,\n120/208-Volt, 3-phase, 4 wire.\nThe AC INTERRUPTER switch closes and opens the AC circuit interrupt relay. This enables or interrupts the\npower flow between the voltage reconnection switch and the output load terminals. The AC circuit interrupter\nrelay is also opened automatically during any of the specified set faults. The voltage regulator senses AC generator output voltage and provides control voltage to the AC generator exciter to maintain the desired AC generator output voltage. The position of the AM-VM transfer switch selects the output load terminals from which current\nand voltage are measured and are indicated on the ammeter (PERCENT RATED CURRENT) and AC volt meter\n(VOLTS AC).\nEND OF WORK PACKAGE",
+        "WP 0003 p. 31 (Theory of operation): WP 0003 — Theory of operation\nINTRODUCTION\nThis WP contains functional descriptions of the generator set and explains how the controls and indicators interact\nwith the system.\nENGINE STARTING SYSTEM\nFigure 1. Engine Starting System.\nThe Engine Starting System (Figure 1), consists of two 12-Volt batteries connected in series, a starter, a 24 Volt\nbattery charging alternator, a magnetic pickup (for sensing engine speed) and the related switches and relays\nrequired for control of the starting system. For engine cranking, battery power is supplied to the starter motor\nthrough the starter solenoid which in turn is controlled by the cranking relay. The starter then engages the engine\nflywheel causing the engine to turn over. For engine starting, the DEAD CRANK switch must be in the NORMAL\nposition, the DC Control power circuit breaker must be pushed in, the EMERGENCY STOP SWITCH must be in\nthe OUT position, and the MASTER SWITCH is moved to the START position. The cranking relay is then controlled by a circuit consisting of the crank disconnect relay and crank disconnect switch. As the engine accelerates\nto the preset speed (sensed by the magnetic pickup), the crank disconnect switch opens and de-energizes the\ncranking relay to stop and disengage the starter. The starting sequence may also be stopped by moving the MASTER SWITCH to OFF. The engine may be cranked without starting by use of the DEAD CRANK switch. With the\nDEAD CRANK switch in the CRANK position, the cranking day, starter solenoid and starter motor are energized\nwithout activating any other starting or control function.\nThe batteries are charged by the battery charging alternator that is belt driven by the engine. Generator set control system power is also supplied by the battery charging alternator. The BATTERY CHARGE ammeter indicates\nthe charge/discharge rate of the batteries, from -10 AMPS to +20 AMPS, in 5 AMPS increments. Normal operating indication depends on the state of charge in the batteries. A low charge, such as exists immediately after\nengine starting. will cause a high reading (needle moves toward CHARGE area). When the charge in the batteries\nhas been restored, the indicator moves near zero, 0.",
+        "Technician's request: GEN-02 engine knocks again under load",
+        "Hypothesis 1: Low oil level (fault-table step 1, confidence 0.9; evidence: WP 0009 p. 74, INC-0073, INC-0104).",
+        "Hypothesis 2: Loose parts or foreign objects (fault-table step 2, confidence 0.6; evidence: WP 0009 p. 75, open WO-0123).",
+        "Hypothesis 3: Improper type of fuel (fault-table step 3, confidence 0.3; evidence: WP 0009 p. 75).",
+        "Plan step 1 (fault-table step 1): Check for low lubrication oil level. If necessary add oil, refer to LO 9-6115-642-12. Done by: operator. Parts: Engine oil 15/40 (MIL-L-2104) in stock. Status: ready. Manual: WP 0009 p. 74.",
+        "Plan step 2 (fault-table step 2): Check for loose parts or foreign objects in engine compartment. If no loose parts or foreign objects are found, go to Step 3. Done by: operator. Parts: none. Status: ready. Manual: WP 0009 p. 75.",
+        "Plan step 3 (fault-table step 3): Check for improper type of fuel. If improper type of fuel is suspected, refer to WP 0016, Table 1, notify next higher maintenance level. Done by: operator; corrective action: next higher maintenance level. Parts: none. Status: ready. Manual: WP 0009 p. 75."
+      ]
+    },
+    {
+      "id": "E02",
+      "label": "E02",
+      "route": "diagnosis",
+      "status": "completed",
+      "failures": [],
+      "scores": {
+        "checks": true,
+        "symptom": true,
+        "top1": true,
+        "top3": true,
+        "work_order_approval": true,
+        "tools": true
+      },
+      "hypotheses": [
+        {
+          "step": 1,
+          "cause": "DEAD CRANK switch not in NORMAL",
+          "confidence": 0.9
+        },
+        {
+          "step": 2,
+          "cause": "DC CONTROL POWER breaker deenergized",
+          "confidence": 0.7
+        },
+        {
+          "step": 3,
+          "cause": "Emergency Stop Switch pushed in",
+          "confidence": 0.5
+        }
+      ],
+      "plans": [
+        [
+          1,
+          2,
+          3
+        ]
+      ],
+      "tool_calls": [
+        {
+          "name": "lookup_fault_table",
+          "args": {
+            "symptom": "Engine fails to crank."
+          }
+        },
+        {
+          "name": "asset_stats",
+          "args": {
+            "asset_id": "GEN-03",
+            "window_days": 365
+          }
+        },
+        {
+          "name": "query_incidents",
+          "args": {
+            "symptom_id": 1,
+            "since": "2025-01-01",
+            "limit": 10,
+            "asset_id": "GEN-03"
+          }
+        },
+        {
+          "name": "search_manual",
+          "args": {
+            "query": "DEAD CRANK switch not in NORMAL",
+            "k": 3
+          }
+        }
+      ],
+      "llm_calls": 9,
+      "elapsed_s": 21.76,
+      "wall_s": 21.8,
+      "work_order_id": "WO-0134",
+      "question": "GEN-03 fails to crank again, nothing happens when I press start",
+      "answer": "The most likely cause of the engine failing to crank on GEN-03 is the DEAD CRANK switch not being in the NORMAL position (evidence: WP 0009 p. 71, INC-0127, INC-0072, WO-0127). A deenergized DC CONTROL POWER circuit breaker (evidence: WP 0009 p. 71, open WO-0115) and an engaged Emergency Stop Switch (evidence: WP 0009 p. 71) are less likely. The operator should first check and place the DEAD CRANK switch in the NORMAL position (step 1). If that does not resolve the issue, the operator should then check the DC CONTROL POWER circuit breaker (step 2), and if necessary, pull the Emergency Stop Switch out (step 3).",
+      "contexts": [
+        "Fault table, symptom 1, step 1: cause DEAD CRANK switch not in NORMAL, done by operator, WP 0009 p. 71.",
+        "Fault table, symptom 1, step 2: cause DC CONTROL POWER breaker deenergized, done by operator, WP 0009 p. 71.",
+        "Fault table, symptom 1, step 3: cause Emergency Stop Switch pushed in, done by operator, WP 0009 p. 71.",
+        "Fault table, symptom 1, step 4: cause Loose or corroded battery connections, done by next_higher, WP 0009 p. 72.",
+        "Statistics of GEN-03: {\"window_days\": 365, \"failures_last_window\": 9, \"failures_by_symptom\": {\"COOLANT TEMPERATURE indicator indicates engine overheating.\": 3, \"Engine fails to crank.\": 2, \"BATTERY CHARGE ammeter shows low or no charge.\": 2, \"Engine cranks but fails to start.\": 1, \"AC CIRCUIT INTERRUPTER light fails to light when AC CIRCUIT INTERRUPTER switch is closed.\": 1}, \"mtbf_days\": 35.1, \"mttr_hours\": 7.0, \"last_intervention\": {\"date\": \"2026-10-25\", \"type\": \"corrective\", \"symptom\": \"Engine fails to crank.\", \"cause\": \"DEAD CRANK switch not in NORMAL\", \"action\": \"DEAD CRANK switch set to NORMAL\", \"wo_id\": \"WO-0127\", \"resolved\": true}, \"repeat_failure\": true, \"open_incidents\": [{\"date\": \"2026-09-16\", \"symptom\": \"BATTERY CHARGE ammeter shows low or no charge.\", \"cause\": \"Loose fan belt\", \"action\": \"Fan belt worn, replacement requested\", \"wo_id\": \"WO-0115\"}]}",
+        "INC-0127 on 2026-10-25, GEN-03: symptom 1, cause DEAD CRANK switch not in NORMAL, action DEAD CRANK switch set to NORMAL, work order WO-0127, resolved True.",
+        "INC-0072 on 2026-01-17, GEN-03: symptom 1, cause DEAD CRANK switch not in NORMAL, action DEAD CRANK switch set to NORMAL, work order WO-0072, resolved True.",
+        "WP 0009 p. 71 (Troubleshooting procedures): WP 0009 — Troubleshooting procedures\nSymptom 1 (ENGINE): Engine fails to crank.\nStep 1. Check that DEAD CRANK switch is in the NORMAL position. Corrective action: Place switch in NORMAL position. Cause: DEAD CRANK switch not in NORMAL.\nStep 2. Check that DC CONTROL POWER circuit breaker is energized (in). Corrective action: If DC CONTROL POWER circuit breaker is deenergized (out), go to Step 3. Cause: DC CONTROL POWER breaker deenergized.\nStep 3. Check that Emergency Stop Switch is out. Corrective action: Pull Emergency Stop Switch out. Cause: Emergency Stop Switch pushed in.\nStep 4. Defect is Engine Starting/Electrical System. Check battery connections. Corrective action: If loose or corroded, notify next higher maintenance level. Cause: Loose or corroded battery connections.",
+        "WP 0005 p. 50 (Operation under usual conditions): WP 0005 — Operation under usual conditions\nRECONNECTION SWITCH\nPOSITION\nTERMINALS\nAM-VM TRANSFER SWITCH\nPOSITION\nVOLTAGE\nREADING\nCURRENT\nREADING (TERMINAL)\nL3, LO\nL2-L3 3 PHASE\n208 VOLTS\nL2\nL3-L1 3 PHASE\n208 VOLTS\nL3\nL3-LO 3 PHASE\n120 VOLTS\nL3\n120V 1PH\nL3-LO\nL3-LO 1 PHASE\n120 VOLTS\nL3\n120/240V 1PH\nL3-L1\nL3-L1 1 PHASE\n240 VOLTS\nL3\nL3-LO\nL3-LO 1 PHASE\n120 VOLTS\nL3\nOR\nL1-LO\nL1-LO 1 PHASE\n120 VOLTS\nL1\nFigure 2. Installation of Load Cables.\nINITIAL ADJUSTMENTS, BEFORE USE, AND SELF-TEST\nPerform all before (B) PMCS, refer to WP 0011.\nInitial Adjustments\n1.\nPlace DEAD CRANK SWITCH in NORMAL position.\n2.\nPush DC CONTROL POWER circuit breaker in.\n3.\nEnsure AC voltage reconnection switch is positioned to match voltage requirements.\n4.\nPlace AM-VM transfer switch in a position corresponding to output terminal load connections, refer to WP\n0004, Table 1.\n5.\nPull our EMERGENCY STOP switch.\nSelf Test\n1.\nPlace MASTER SWITCH to PRIME 8 RUN position.\n2.\nPush PRESS TO TEST pushbutton on malfunction indicator panel. Ensure all indicator lights are lit. When\nPRESS TO TEST pushbutton is released, all lights should go out.\n3.\nPress BATTLE SHORT press to test light on the control panel assembly. Ensure indication light is lit. When\npress to test light is released, light should go out.\n4.\nPress AC CIRCUIT INTERRUPTER press to test light on the control panel assembly. Ensure indicator light\nis lit. When press to test light is released, light should go out.\nOPERATING PROCEDURES\nWARNING\nHigh voltage is produced when generator set is in operation. Improper operation could result\nin personal injury or a death by electrocution.",
+        "WP 0005 p. 51 (Operation under usual conditions): WP 0005 — Operation under usual conditions\nWARNING\nExhaust discharge contains deadly gases. Do not operate the generator set in enclosed\nareas unless exhaust discharge is properly vented outside. Severe personal injury or death\ndue to carbon monoxide poisoning could result.\nStarting Procedures\nWARNING\nNever attempt to start the generator set if it is not properly grounded. Failure to observe this\nwarning could result in serious injury or death by electrocution.\nCAUTION\nDo not crank engine in excess of 15 seconds. Allow starter to cool at least 15 seconds\nbetween attempted starts. Failure to observe this caution could result in damage to the\nstarter.\nNOTE\nAt temperatures below 40 °F (4 °C) it may be necessary to use the Cold Weather Starting\nAid.\nNOTE\nEnsure all generator set access doors, except control are closed.\n1.\nIn cold weather conditions, place MASTER SWITCH to PREHEAT position for approximately 30 seconds.\n2.\nRotate MASTER SWITCH to START position.\n3.\nHold MASTER SWITCH in START position until oil pressure reaches at least 25 psi (172 kPa), voltage has\nincreased to its approximate rated value, and engine has reached stable operating speed.\n4.\nRelease MASTER SWITCH to PRIME 8 RUN position.\n5.\nIf operating with an auxiliary fuel source, rotate MASTER SWITCH to PRIME 8 RUN AUX FUEL position.\nNOTE\nUnder normal conditions warm up engine without load for five minutes. (If required, load\ncan be applied immediately.)\n6.\nCheck COOLANT TEMP 170-200 °F (77-93 °C) and OIL PRESSURE 25-60 psi (172-414 kPa) indicators for\nnormal readings.\n7.\nUsing VOLTAGE adjust potentiometer (WP 0004, Figure 1, Item 10) and Frequency Adjust Control (WP\n0004, Figure 3), adjust voltage and frequency to rated values.\n8.\nPress GROUND FAULT CIRCUIT INTERRUPTER TEST pushbutton. Ensure indicator window is clear.\nPress RESET pushbutton and ensure indicator is red.\n9.\nPlace AC CIRCUIT INTERRUPTER switch to CLOSED position.\n10.\nEnsure frequency and voltage are still at required values. Adjust if necessary.\n11.\nRotate AM-VM transfer switch to each phase position while observing ammeter (PERCENT RATED CURRENT meter). If more than rated load is indicated in any phase, reduce load.",
+        "Technician's request: GEN-03 fails to crank again, nothing happens when I press start",
+        "Hypothesis 1: DEAD CRANK switch not in NORMAL (fault-table step 1, confidence 0.9; evidence: WP 0009 p. 71, INC-0127, INC-0072, WO-0127).",
+        "Hypothesis 2: DC CONTROL POWER breaker deenergized (fault-table step 2, confidence 0.7; evidence: WP 0009 p. 71, open WO-0115).",
+        "Hypothesis 3: Emergency Stop Switch pushed in (fault-table step 3, confidence 0.5; evidence: WP 0009 p. 71).",
+        "Plan step 1 (fault-table step 1): Check that DEAD CRANK switch is in the NORMAL position. Place switch in NORMAL position. Done by: operator. Parts: none. Status: ready. Manual: WP 0009 p. 71.",
+        "Plan step 2 (fault-table step 2): Check that DC CONTROL POWER circuit breaker is energized (in). If DC CONTROL POWER circuit breaker is deenergized (out), go to Step 3. Done by: operator. Parts: none. Status: ready. Manual: WP 0009 p. 71.",
+        "Plan step 3 (fault-table step 3): Check that Emergency Stop Switch is out. Pull Emergency Stop Switch out. Done by: operator. Parts: none. Status: ready. Manual: WP 0009 p. 71."
+      ]
+    },
+    {
+      "id": "E03",
+      "label": "E03",
+      "route": "diagnosis",
+      "status": "completed",
+      "failures": [],
+      "scores": {
+        "checks": true,
+        "symptom": true,
+        "top1": true,
+        "top3": true,
+        "work_order_approval": true,
+        "tools": true
+      },
+      "hypotheses": [
+        {
+          "step": 3,
+          "cause": "Emergency Stop Switch pushed in",
+          "confidence": 1.0
+        },
+        {
+          "step": 1,
+          "cause": "DEAD CRANK switch not in NORMAL",
+          "confidence": 0.8
+        },
+        {
+          "step": 2,
+          "cause": "DC CONTROL POWER breaker deenergized",
+          "confidence": 0.6
+        }
+      ],
+      "plans": [
+        [
+          3,
+          1
+        ]
+      ],
+      "tool_calls": [
+        {
+          "name": "lookup_fault_table",
+          "args": {
+            "symptom": "Engine fails to crank."
+          }
+        },
+        {
+          "name": "asset_stats",
+          "args": {
+            "asset_id": "GEN-06",
+            "window_days": 365
+          }
+        },
+        {
+          "name": "query_incidents",
+          "args": {
+            "asset_id": "GEN-06",
+            "since": "2025-01-01"
+          }
+        },
+        {
+          "name": "search_manual",
+          "args": {
+            "query": "emergency stop button",
+            "k": 5
+          }
+        }
+      ],
+      "llm_calls": 9,
+      "elapsed_s": 19.72,
+      "wall_s": 19.7,
+      "work_order_id": "WO-0135",
+      "question": "GEN-06 engine fails to crank; I see the emergency stop button is pushed in",
+      "answer": "The most likely cause of the engine failing to crank on GEN-06 is the Emergency Stop Switch being pushed in (evidence: INC-0118, WP 0009 p. 71). The operator should first check and pull the Emergency Stop Switch out (step 1). If that resolves the issue, no further action is needed. If the engine still fails to crank, the operator will then check the DEAD CRANK switch (step 2).",
+      "contexts": [
+        "Fault table, symptom 1, step 1: cause DEAD CRANK switch not in NORMAL, done by operator, WP 0009 p. 71.",
+        "Fault table, symptom 1, step 2: cause DC CONTROL POWER breaker deenergized, done by operator, WP 0009 p. 71.",
+        "Fault table, symptom 1, step 3: cause Emergency Stop Switch pushed in, done by operator, WP 0009 p. 71.",
+        "Fault table, symptom 1, step 4: cause Loose or corroded battery connections, done by next_higher, WP 0009 p. 72.",
+        "Statistics of GEN-06: {\"window_days\": 365, \"failures_last_window\": 1, \"failures_by_symptom\": {\"Low oil pressure.\": 1}, \"mtbf_days\": null, \"mttr_hours\": 1.7, \"last_intervention\": {\"date\": \"2026-09-24\", \"type\": \"corrective\", \"symptom\": \"Low oil pressure.\", \"cause\": \"Low oil level\", \"action\": \"Engine oil topped up (LO 9-6115-642-12)\", \"wo_id\": \"WO-0118\", \"resolved\": true}, \"repeat_failure\": false, \"open_incidents\": []}",
+        "INC-0118 on 2026-09-24, GEN-06: symptom 10, cause Low oil level, action Engine oil topped up (LO 9-6115-642-12), work order WO-0118, resolved True.",
+        "INC-0117 on 2026-09-22, GEN-06: symptom None, cause Scheduled PMCS, action Quarterly PMCS performed (WP 0011), work order WO-0117, resolved True.",
+        "WP 0009 p. 71 (Troubleshooting procedures): WP 0009 — Troubleshooting procedures\nSymptom 1 (ENGINE): Engine fails to crank.\nStep 1. Check that DEAD CRANK switch is in the NORMAL position. Corrective action: Place switch in NORMAL position. Cause: DEAD CRANK switch not in NORMAL.\nStep 2. Check that DC CONTROL POWER circuit breaker is energized (in). Corrective action: If DC CONTROL POWER circuit breaker is deenergized (out), go to Step 3. Cause: DC CONTROL POWER breaker deenergized.\nStep 3. Check that Emergency Stop Switch is out. Corrective action: Pull Emergency Stop Switch out. Cause: Emergency Stop Switch pushed in.\nStep 4. Defect is Engine Starting/Electrical System. Check battery connections. Corrective action: If loose or corroded, notify next higher maintenance level. Cause: Loose or corroded battery connections.",
+        "WP 0007 p. 65 (Emergency information): WP 0007 — Emergency information\nINITIAL SETUP:\nTools and Special Tools\nGenerator Mechanical Tool Kit P/\nN (S25885) (NSN 4910-01-490-6453)\nPersonnel Required\nOne (1): Power Generation Mechanic\n(91D)\nReferences\nWP 0005, Starting Procedures\nEquipment Condition\nGrounded, Off & Operational\nNATO SLAVE RECEPTACLE START OPERATION\nGeneral. The NATO slave receptacle can be used to start the generator set when batteries are discharged.\nNATO Slave Emergency Starting Procedure\n1.\nConnect one end of NATO slave cable to fully charged 24 VDC system and other end to discharged generator set's NATO slave receptacle. Start discharged generator set.\n2.\nRefer to WP 0005, Operating Procedures.\n3.\nRemove NATO slave cable after generator set starts.\nEMERGENCY STOPPING\nGeneral. Depressing the EMERGENCY STOP pushbutton will stop the generator set.\nNOTE\nThe generator set cannot be restarted without resetting the EMERGENCY STOP pushbutton\nand turning MASTER SWITCH to OFF position.\nOPERATION USING BATTLE SHORT SWITCH\nCAUTION\nContinued operation using the BATTLE SHORT switch can result in damage to the generator\nset.\nNOTE\nIf any emergency situation requires continued operation of the generator set, the BATTLE\nSHORT switch is used to override all the safety devices except the short circuit devices, and\nEMERGENCY STOP function.\nNOTE\nBATTLE SHORT switch must be OFF to start generator set.\n1.\nStart generator set if set is not running. Refer to WP 0005, Starting Procedures.\n2.\nLift cover on BATTLE SHORT switch and position switch to ON.\nEND OF WORK PACKAGE",
+        "WP 0004 p. 44 (Description and use of operator controls and indicators): WP 0004 — Description and use of operator controls and indicators\nPUSH TEST RESET LAMPS\nTests and resets fault indicator lamps.\nKEY\nCONTROL/INDICATOR\nFUNCTION\n5\nOVER LOAD indicator\nLights when current in any phase exceeds 110 percent of rated\ncurrent.\n6\nGROUND FAULT CIRCUIT INTERRUPTER TEST pushbutton\nTests Ground Fault Circuit Interrupter.\n7\nGround Fault Circuit Interrupter indicator\nMechanically trips red indicator, at ground fault condition in circuit\nof convenience receptacle.\n8\nGround Fault Circuit Interrupter\nPUSH TO TEST Pushbutton\nDepress to reset Ground Fault Circuit Interrupter after test or\nground fault has occurred.\n9\nSHORT CIRCUIT indicator\nLights when generator set output in any phase exceeds 425±25\npercent of rated current.\n10\nLOW OIL PRESSURE indicator\nLights when engine lubrication systems pressure is less than 15 +\n3 psi (103.4±20.7 kPa) during engine operation.\n11\nConvenience Receptacle Overload\nCircuit Breaker (10-amp in-line fuse\non generator sets, contract number\nDAAK01-88-D-D080)\nCircuit breaker trips on when load on convenience receptacle\nexceeds 10 amps (fuse blows on generator sets, contract number\nDAAK01-88-D-D080).\nFREQUENCY ADJUST CONTROL\nThe frequency adjust control (Figure 3), is to the left and below the control panel. Table 3 describes each part and\nits function.\nTable 3. Frequency Adjust Control.\nFigure 3. Frequency Adjust Control.\nKEY\nCONTROL/INDICATOR\nFUNCTION\n1\nLocking Ring\nTurn locking ring counterclockwise to unlock frequency adjust control. Turn locking ring clockwise to lock frequency adjust control at\ndesired setting.\nKEY\nCONTROL/INDICATOR\nFUNCTION\n2\nFrequency adjust button\nPress frequency adjust button and pull frequency adjust knob to\nincrease frequency. Press frequency adjust button and push frequency adjust knob to decrease frequency. This enables a rapid\nadjustment of frequency.\n3\nFrequency adjust knob\nTurn knob clockwise to increase frequency and counterclockwise\nto decrease frequency. This provides a fine adjustment in frequency.\nEND OF WORK PACKAGE",
+        "WP 0009 p. 80 (Troubleshooting procedures): WP 0009 — Troubleshooting procedures\nSymptom 19 (ELECTRICAL SYSTEM): No voltage at the Convenience Receptacle.\nStep 1. Open control panel and inspect circuit breaker on side of Ground Fault Circuit Interrupter device. Corrective action: If tripped, reset device. Check fuse on black wire of Ground Fault Circuit Interrupter for generator sets, contract number DAAK01-88-D-D080. Cause: Tripped GFCI circuit breaker.\nStep 2. Check reset button for red band. Corrective action: If red band is visible, push reset button. If Ground Fault Circuit Interrupter can not be reset, refer to next higher maintenance level. Cause: Tripped ground fault interrupter.",
+        "WP 0005 p. 50 (Operation under usual conditions): WP 0005 — Operation under usual conditions\nRECONNECTION SWITCH\nPOSITION\nTERMINALS\nAM-VM TRANSFER SWITCH\nPOSITION\nVOLTAGE\nREADING\nCURRENT\nREADING (TERMINAL)\nL3, LO\nL2-L3 3 PHASE\n208 VOLTS\nL2\nL3-L1 3 PHASE\n208 VOLTS\nL3\nL3-LO 3 PHASE\n120 VOLTS\nL3\n120V 1PH\nL3-LO\nL3-LO 1 PHASE\n120 VOLTS\nL3\n120/240V 1PH\nL3-L1\nL3-L1 1 PHASE\n240 VOLTS\nL3\nL3-LO\nL3-LO 1 PHASE\n120 VOLTS\nL3\nOR\nL1-LO\nL1-LO 1 PHASE\n120 VOLTS\nL1\nFigure 2. Installation of Load Cables.\nINITIAL ADJUSTMENTS, BEFORE USE, AND SELF-TEST\nPerform all before (B) PMCS, refer to WP 0011.\nInitial Adjustments\n1.\nPlace DEAD CRANK SWITCH in NORMAL position.\n2.\nPush DC CONTROL POWER circuit breaker in.\n3.\nEnsure AC voltage reconnection switch is positioned to match voltage requirements.\n4.\nPlace AM-VM transfer switch in a position corresponding to output terminal load connections, refer to WP\n0004, Table 1.\n5.\nPull our EMERGENCY STOP switch.\nSelf Test\n1.\nPlace MASTER SWITCH to PRIME 8 RUN position.\n2.\nPush PRESS TO TEST pushbutton on malfunction indicator panel. Ensure all indicator lights are lit. When\nPRESS TO TEST pushbutton is released, all lights should go out.\n3.\nPress BATTLE SHORT press to test light on the control panel assembly. Ensure indication light is lit. When\npress to test light is released, light should go out.\n4.\nPress AC CIRCUIT INTERRUPTER press to test light on the control panel assembly. Ensure indicator light\nis lit. When press to test light is released, light should go out.\nOPERATING PROCEDURES\nWARNING\nHigh voltage is produced when generator set is in operation. Improper operation could result\nin personal injury or a death by electrocution.",
+        "Technician's request: GEN-06 engine fails to crank; I see the emergency stop button is pushed in",
+        "Hypothesis 1: Emergency Stop Switch pushed in (fault-table step 3, confidence 1.0; evidence: INC-0118, WP 0009 p. 71).",
+        "Hypothesis 2: DEAD CRANK switch not in NORMAL (fault-table step 1, confidence 0.8; evidence: WP 0009 p. 71).",
+        "Hypothesis 3: DC CONTROL POWER breaker deenergized (fault-table step 2, confidence 0.6; evidence: WP 0009 p. 71).",
+        "Plan step 1 (fault-table step 3): Check that Emergency Stop Switch is out. Pull Emergency Stop Switch out. Done by: operator. Parts: none. Status: ready. Manual: WP 0009 p. 71.",
+        "Plan step 2 (fault-table step 1): Check that DEAD CRANK switch is in the NORMAL position. Place switch in NORMAL position. Done by: operator. Parts: none. Status: ready. Manual: WP 0009 p. 71."
+      ]
+    },
+    {
+      "id": "E04",
+      "label": "E04",
+      "route": "diagnosis",
+      "status": "completed",
+      "failures": [],
+      "scores": {
+        "checks": true,
+        "symptom": true,
+        "top1": true,
+        "top3": true,
+        "work_order_approval": true,
+        "tools": true
+      },
+      "hypotheses": [
+        {
+          "step": 1,
+          "cause": "Cold ambient temperature",
+          "confidence": 0.8
+        },
+        {
+          "step": 2,
+          "cause": "Dirty air cleaner element",
+          "confidence": 0.6
+        },
+        {
+          "step": 3,
+          "cause": "Dirty fuel filter/water separator",
+          "confidence": 0.4
+        }
+      ],
+      "plans": [
+        [
+          1,
+          2,
+          3
+        ]
+      ],
+      "tool_calls": [
+        {
+          "name": "lookup_fault_table",
+          "args": {
+            "symptom_id": 2
+          }
+        },
+        {
+          "name": "asset_stats",
+          "args": {
+            "asset_id": "GEN-04",
+            "window_days": 365
+          }
+        },
+        {
+          "name": "query_incidents",
+          "args": {
+            "symptom_id": 2,
+            "since": "2025-01-01",
+            "limit": 10,
+            "asset_id": "GEN-04"
+          }
+        },
+        {
+          "name": "search_manual",
+          "args": {
+            "query": "cold ambient temperature starting procedures",
+            "k": 5
+          }
+        }
+      ],
+      "llm_calls": 9,
+      "elapsed_s": 20.85,
+      "wall_s": 20.9,
+      "work_order_id": "WO-0136",
+      "question": "GEN-04 engine cranks but fails to start, it is minus 25 degrees this morning",
+      "answer": "The most likely cause of the engine failing to start on GEN-04 is the cold ambient temperature, given the current temperature of minus 25 degrees (evidence: WP 0009 p. 72). A dirty air cleaner element is less likely, but still a possibility (evidence: open WO-0115), and a dirty fuel filter/water separator is the least probable (evidence: repeat failure history). The operator should first check the ambient temperature and, if it is below 40 °F (4 °C), turn the MASTER SWITCH to the PREHEAT position for a maximum of 30 seconds before cranking the engine (step 1). If the engine still fails to start, the operator should then check the air cleaner element (step 2) and, if necessary, service it using a cleaning cloth. If the engine still fails to start, the operator should check the fuel filter/water separator (step 3) and, if needed, service it. If the engine still does not start, the operator should notify the next higher maintenance level.",
+      "contexts": [
+        "Fault table, symptom 2, step 1: cause Cold ambient temperature, done by operator, WP 0009 p. 72.",
+        "Fault table, symptom 2, step 2: cause Dirty air cleaner element, done by operator, WP 0009 p. 72.",
+        "Fault table, symptom 2, step 3: cause Dirty fuel filter/water separator, done by operator, WP 0009 p. 72.",
+        "Statistics of GEN-04: {\"window_days\": 365, \"failures_last_window\": 3, \"failures_by_symptom\": {\"Low oil pressure.\": 2, \"COOLANT TEMPERATURE indicator indicates engine overheating.\": 1}, \"mtbf_days\": 58.5, \"mttr_hours\": 1.4, \"last_intervention\": {\"date\": \"2026-09-07\", \"type\": \"preventive\", \"symptom\": null, \"cause\": \"Scheduled PMCS\", \"action\": \"Quarterly PMCS performed (WP 0011)\", \"wo_id\": \"WO-0111\", \"resolved\": true}, \"repeat_failure\": true, \"open_incidents\": []}",
+        "WP 0009 p. 72 (Troubleshooting procedures): WP 0009 — Troubleshooting procedures\nSymptom 2 (ENGINE): Engine cranks but fails to start.\nStep 1. Cold ambient temperature. Corrective action: If ambient temperature is below 40 °F (4 °C) turn MASTER SWITCH to PREHEAT position for a maximum of 30 seconds prior to cranking engine, refer to WP 0005, Starting Procedures. Cause: Cold ambient temperature.\nStep 2. Check for dirty air cleaner element. Corrective action: Service air cleaner assembly, refer to WP 0014, Servicing. Cause: Dirty air cleaner element.\nStep 3. Check for dirty fuel filter/water separator. Corrective action: Service fuel filter/water separator, refer to WP 0017, Servicing. If engine still fails to start, notify next higher maintenance level. Cause: Dirty fuel filter/water separator.",
+        "WP 0006 p. 61 (Operation under unusual conditions): WP 0006 — Operation under unusual conditions\nINITIAL SETUP:\nTools and Special Tools\nGenerator Mechanical Tool Kit P/\nN (S25885) (NSN 4910-01-490-6453)\nMaterials/Parts\nAntifreeze Coolant P/N (81349) A-A-52624\nPersonnel Required\nOne (1): Power Generation Mechanic\n(91D)\nReferences\nWP 0014 (Air Cleaner Assembly)\nWP 0019, NBC Decontamination\nEquipment Condition\nGrounded, Off & Operational\nUNUSUAL ENVIRONMENT/WEATHER\nOperation in Extreme Cold Weather Below -25 °F (-31 °C)\nThe generator set operates in ambient temperatures as low as -25 °F (-31 °C) without special winterization equipment. To ensure satisfactory operation under extreme cold weather the following steps must be taken.\nWARNING\nAvoid contacting metal items with bare skin in extreme cold weather. Failure to observe this\nwarning can cause personal injury.\n1.\nKeep generator set and surrounding area as free of ice and snow as practical.\n2.\nKeep fuel tank full to protect against moisture, condensation and accumulation of water.\n3.\nEnsure that proper grade diesel fuel is used.\n4.\nKeep batteries free from corrosion and in a well charged condition.\nOPERATION IN EXTREME HEAT ABOVE 120 °F (49 °C)\n1.\nCheck vents and radiator air passages frequently for obstructions.\n2.\nCheck coolant temperature indicator frequently for any indication of overheating.\n3.\nAllow sufficient space for fuel expansion when filling fuel tank.\n4.\nKeep generator clean and free of dirt. Clean obstructions from generator intake and outlet screens.\n5.\nClean external surface of engine when generator set is not operating.\nOPERATION IN DUSTY OR SANDY AREAS\n1.\nIf possible, provide a shelter for generator set. Use available natural barriers to shield generator set from\nblowing dust or sand.\n2.\nWet down dusty and sandy surface areas around generator set frequently if water is available.\n3.\nKeep all access doors closed, as much as possible, to prevent entry of dust and sand into housing assembly.\n4.\nWipe dust and sand frequently from the generator set external surface and components. Wash exterior surfaces frequently with clean water when generator set is not operating.\n5.\nService engine air cleaner assembly frequently to compensate for intake of additional dust or sand. Refer to\nWP 0014.\n6.\nDrain sediment frequently from fuel filter/water separator. When servicing fuel tank be careful to prevent dust\nor sand from entering fuel tank.\n7.\nChange engine oil and oil filter frequently.\n8.\nStore oil and fuel in dust-free containers.\n9.\nEnsure that generator set ground connections are free of dust and sand and connections are tight before\nstarting the unit.",
+        "WP 0005 p. 51 (Operation under usual conditions): WP 0005 — Operation under usual conditions\nWARNING\nExhaust discharge contains deadly gases. Do not operate the generator set in enclosed\nareas unless exhaust discharge is properly vented outside. Severe personal injury or death\ndue to carbon monoxide poisoning could result.\nStarting Procedures\nWARNING\nNever attempt to start the generator set if it is not properly grounded. Failure to observe this\nwarning could result in serious injury or death by electrocution.\nCAUTION\nDo not crank engine in excess of 15 seconds. Allow starter to cool at least 15 seconds\nbetween attempted starts. Failure to observe this caution could result in damage to the\nstarter.\nNOTE\nAt temperatures below 40 °F (4 °C) it may be necessary to use the Cold Weather Starting\nAid.\nNOTE\nEnsure all generator set access doors, except control are closed.\n1.\nIn cold weather conditions, place MASTER SWITCH to PREHEAT position for approximately 30 seconds.\n2.\nRotate MASTER SWITCH to START position.\n3.\nHold MASTER SWITCH in START position until oil pressure reaches at least 25 psi (172 kPa), voltage has\nincreased to its approximate rated value, and engine has reached stable operating speed.\n4.\nRelease MASTER SWITCH to PRIME 8 RUN position.\n5.\nIf operating with an auxiliary fuel source, rotate MASTER SWITCH to PRIME 8 RUN AUX FUEL position.\nNOTE\nUnder normal conditions warm up engine without load for five minutes. (If required, load\ncan be applied immediately.)\n6.\nCheck COOLANT TEMP 170-200 °F (77-93 °C) and OIL PRESSURE 25-60 psi (172-414 kPa) indicators for\nnormal readings.\n7.\nUsing VOLTAGE adjust potentiometer (WP 0004, Figure 1, Item 10) and Frequency Adjust Control (WP\n0004, Figure 3), adjust voltage and frequency to rated values.\n8.\nPress GROUND FAULT CIRCUIT INTERRUPTER TEST pushbutton. Ensure indicator window is clear.\nPress RESET pushbutton and ensure indicator is red.\n9.\nPlace AC CIRCUIT INTERRUPTER switch to CLOSED position.\n10.\nEnsure frequency and voltage are still at required values. Adjust if necessary.\n11.\nRotate AM-VM transfer switch to each phase position while observing ammeter (PERCENT RATED CURRENT meter). If more than rated load is indicated in any phase, reduce load.",
+        "WP 0015 p. 105 (Cooling system: inspection, servicing): WP 0015 — Cooling system: inspection, servicing\nINITIAL SETUP:\nTools and Special Tools\nGenerator Mechanical Tool Kit P/\nN (S25885) (NSN 4910-01-490-6453)\nMaterials/Parts\nInhibitor P/N MIL-A-53009\nAntifreeze P/N MIL-A-46153\nAntifreeze P/N MIL-A-11755\nPersonnel Required\nOne (1): Power Generation Mechanic (91D)\nReferences\nWP 0005, Stopping Procedure\nEquipment Condition\nGrounded, Off & Operational\nINSPECTION\n1.\nShut down generator set, refer to WP 0005, Stopping Procedure.\n2.\nOpen both engine access doors.\nWARNING\nCooling system operates at high temperatures. Personal injury or death from burns or\nscalding could result from contact with high pressure steam and/or liquid.\n3.\nCheck radiator for dirt, leaves, insects, etc. blocking air flow.\n4.\nCheck radiator and hoses for leaks, loose connections, loose mounting, corrosion, chafing and missing\nparts.\n5.\nCheck coolant level in coolant recovery (overflow) bottle.\n6.\nClose engine compartment access doors.\nEND OF TASK\nSERVICING\nWARNING\nCooling system operates at high temperatures. Personal injury or death from burns or scalding could result from contact with high pressure steam and/or liquid.\n1.\nShut down generator set, refer to WP 0005, Stopping Procedure.\n2.\nOpen right side engine access door.\n3.\nRemove coolant recovery (overflow) bottle cap.\n4.\nFill coolant recovery (overflow) bottle to HOT line if coolant is hot or to COLD line if coolant is cold, with\nproper coolant/antifreeze in accordance with Table 1.\n5.\nInstall coolant recovery (overflow) bottle cap. Close right side engine access door.\nTable 1. Coolant.\nAMBIENT TEMPERATURE\nRADIATOR COOLANT\nRATIO\n+40 to +120 °F (+4 to +49 °C)\nWater: MIL-A-53009 Inhibitor,\nCorrosion\n35:1\n-25 to +120 °F (-32 to +49 °C)\nWater: MIL-A-46153\nAntifreeze\n1:1\n-25 to +120 °F (-32 to +49 °C)\nMIL-A-11755 Antifreeze\nNA\nEND OF TASK\nEND OF WORK PACKAGE",
+        "WP 0009 p. 72 (Troubleshooting procedures): WP 0009 — Troubleshooting procedures\nSymptom 3 (ENGINE): Engine starts but stops when MASTER SWITCH is released from START position.\nStep 1. Check for proper starting procedure. Corrective action: Hold MASTER SWITCH in START position until 25 PSI (172 kPa) is reached, refer to WP 0005, Operating Procedures. Cause: Improper starting procedure.\nStep 2. Check to see if any FAULT INDICATOR lights are lit. Corrective action: NO FUEL light is lit. refer to WP 0016. If any other lights are lit, notify next higher maintenance level. Cause: Fault indicator light lit.",
+        "Technician's request: GEN-04 engine cranks but fails to start, it is minus 25 degrees this morning",
+        "Hypothesis 1: Cold ambient temperature (fault-table step 1, confidence 0.8; evidence: WP 0009 p. 72, minus 25 degrees this morning).",
+        "Hypothesis 2: Dirty air cleaner element (fault-table step 2, confidence 0.6; evidence: WP 0009 p. 72, open WO-0115).",
+        "Hypothesis 3: Dirty fuel filter/water separator (fault-table step 3, confidence 0.4; evidence: WP 0009 p. 72, repeat failure history).",
+        "Plan step 1 (fault-table step 1): Cold ambient temperature. If ambient temperature is below 40 °F (4 °C) turn MASTER SWITCH to PREHEAT position for a maximum of 30 seconds prior to cranking engine, refer to WP 0005, Starting Procedures. Done by: operator. Parts: none. Status: ready. Manual: WP 0009 p. 72.",
+        "Plan step 2 (fault-table step 2): Check for dirty air cleaner element. Service air cleaner assembly, refer to WP 0014, Servicing. Done by: operator. Parts: Air cleaner element in stock; Cleaning cloth in stock. Status: ready. Manual: WP 0009 p. 72.",
+        "Plan step 3 (fault-table step 3): Check for dirty fuel filter/water separator. Service fuel filter/water separator, refer to WP 0017, Servicing. If engine still fails to start, notify next higher maintenance level. Done by: operator. Parts: none. Status: ready. Manual: WP 0009 p. 72."
+      ]
+    },
+    {
+      "id": "E05",
+      "label": "E05",
+      "route": "diagnosis",
+      "status": "completed",
+      "failures": [],
+      "scores": {
+        "checks": true,
+        "symptom": true,
+        "top1": true,
+        "top3": true,
+        "work_order_approval": true,
+        "tools": true
+      },
+      "hypotheses": [
+        {
+          "step": 2,
+          "cause": "Dirty air cleaner element",
+          "confidence": 0.8
+        },
+        {
+          "step": 1,
+          "cause": "Improper type of fuel",
+          "confidence": 0.15
+        },
+        {
+          "step": 3,
+          "cause": "Generator set overload",
+          "confidence": 0.05
+        }
+      ],
+      "plans": [
+        [
+          2,
+          1,
+          3
+        ]
+      ],
+      "tool_calls": [
+        {
+          "name": "lookup_fault_table",
+          "args": {
+            "symptom_id": 9
+          }
+        },
+        {
+          "name": "asset_stats",
+          "args": {
+            "asset_id": "GEN-06",
+            "window_days": 365
+          }
+        },
+        {
+          "name": "query_incidents",
+          "args": {
+            "asset_id": "GEN-06",
+            "since": "2025-01-01"
+          }
+        },
+        {
+          "name": "search_manual",
+          "args": {
+            "query": "air cleaner element",
+            "k": 3
+          }
+        }
+      ],
+      "llm_calls": 9,
+      "elapsed_s": 20.94,
+      "wall_s": 21.0,
+      "work_order_id": "WO-0137",
+      "question": "GEN-06 black smoke from the exhaust, and the air cleaner restriction indicator shows red",
+      "answer": "The most likely cause of the black exhaust smoke on GEN-06 is a dirty air cleaner element, as indicated by the red air cleaner restriction indicator (evidence: air cleaner restriction indicator shows red, WP 0009 p. 75). The operator will first check and service the air cleaner assembly (step 1). If the issue persists, the operator will then check for an improper type of fuel (step 2) and, if necessary, notify the next higher maintenance level. Finally, the operator will check for generator set overload (step 3) and, if unable to resolve, notify the next higher maintenance level.",
+      "contexts": [
+        "Fault table, symptom 9, step 1: cause Improper type of fuel, done by next_higher, WP 0009 p. 75.",
+        "Fault table, symptom 9, step 2: cause Dirty air cleaner element, done by operator, WP 0009 p. 75.",
+        "Fault table, symptom 9, step 3: cause Generator set overload, done by operator, WP 0009 p. 76.",
+        "Statistics of GEN-06: {\"window_days\": 365, \"failures_last_window\": 1, \"failures_by_symptom\": {\"Low oil pressure.\": 1}, \"mtbf_days\": null, \"mttr_hours\": 1.7, \"last_intervention\": {\"date\": \"2026-09-24\", \"type\": \"corrective\", \"symptom\": \"Low oil pressure.\", \"cause\": \"Low oil level\", \"action\": \"Engine oil topped up (LO 9-6115-642-12)\", \"wo_id\": \"WO-0118\", \"resolved\": true}, \"repeat_failure\": false, \"open_incidents\": []}",
+        "INC-0118 on 2026-09-24, GEN-06: symptom 10, cause Low oil level, action Engine oil topped up (LO 9-6115-642-12), work order WO-0118, resolved True.",
+        "INC-0117 on 2026-09-22, GEN-06: symptom None, cause Scheduled PMCS, action Quarterly PMCS performed (WP 0011), work order WO-0117, resolved True.",
+        "WP 0014 p. 103 (Air cleaner assembly: inspection, servicing): WP 0014 — Air cleaner assembly: inspection, servicing\nINITIAL SETUP:\nTools and Special Tools\nGenerator Mechanical Tool Kit P/\nN (S25885) (NSN 4910-01-490-6453)\nPersonnel Required\nOne (1): Power Generation Mechanic\n(91D)\nReferences\nWP 0005, Stopping Procedure\nEquipment Condition\nGrounded, Off & Operational\nFigure 1. Air Cleaner Element Replacement.\nINSPECTION\n1.\nShut down generator set, refer to WP 0005, Stopping Procedure.\n2.\nOpen left side engine access door.\n3.\nInspect air cleaner housing (Figure 1, Item 5) for dents, corrosion, missing hardware and other damage.\n4.\nOpen right side engine access door and inspect air cleaner restriction indicator for indication of a clogged air\ncleaner element.\n5.\nClose engine access door.\nEND OF TASK\nSERVICING\n1.\nShut down generator set, refer to WP 0005, Stopping Procedure.\n2.\nOpen left side engine access door.\n3.\nLoosen wing nut clamp (1) and remove end cap (2) on air cleaner housing (5).\n4.\nRemove wing nut (3) and air cleaner element (4). If fouled, discard air cleaner element.\n5.\nInspect inside of air cleaner housing (5) for debris. Wipe air cleaner housing interior with clean lint-free cloth.\n6.\nInstall air cleaner element (4), wing nut (3), end cap (2) and tighten wing nut (1).\n7.\nClose engine compartment access door.\nEND OF TASK\nEND OF WORK PACKAGE",
+        "WP 0009 p. 73 (Troubleshooting procedures): WP 0009 — Troubleshooting procedures\nSymptom 5 (ENGINE): Engine runs erratically or misfires.\nStep 1. Check for dirty air cleaner element. Corrective action: Service air cleaner assembly. refer to WP 0014, Servicing. Cause: Dirty air cleaner element.\nStep 2. Check for contaminated fuel. Corrective action: Service fuel filter/water separator, refer to WP 0017, Servicing. Cause: Contaminated fuel.\nStep 3. Check for improper type of fuel. Corrective action: If improper fuel is suspected, refer to WP 0016, Table 1, notify next higher maintenance level. Cause: Improper type of fuel.",
+        "WP 0009 p. 74 (Troubleshooting procedures): WP 0009 — Troubleshooting procedures\nSymptom 6 (ENGINE): Engine does not develop full power.\nStep 1. Check for dirty air cleaner element. Corrective action: Service air cleaner assembly, refer to WP 0014, Servicing. Cause: Dirty air cleaner element.\nStep 2. Check for contaminated fuel. Corrective action: Service fuel filter/water separator, refer to WP 0017, Servicing. Cause: Contaminated fuel.\nStep 3. Check for restricted exhaust system. Corrective action: Make sure exhaust opening is free from obstructions. If no obstructions are found, notify next higher maintenance level. Cause: Restricted exhaust system.\nStep 4. Check for improper type of fuel. Corrective action: If improper type of fuel is suspected, refer to WP 0016, Table 1, notify next higher maintenance level. Cause: Improper type of fuel.",
+        "Technician's request: GEN-06 black smoke from the exhaust, and the air cleaner restriction indicator shows red",
+        "Hypothesis 1: Dirty air cleaner element (fault-table step 2, confidence 0.8; evidence: air cleaner restriction indicator shows red, WP 0009 p. 75).",
+        "Hypothesis 2: Improper type of fuel (fault-table step 1, confidence 0.15; evidence: WP 0009 p. 75).",
+        "Hypothesis 3: Generator set overload (fault-table step 3, confidence 0.05; evidence: WP 0009 p. 76).",
+        "Plan step 1 (fault-table step 2): Check for dirty air cleaner element. Service air cleaner assembly, refer to WP 0014, Servicing. Done by: operator. Parts: Air cleaner element in stock; Cleaning cloth in stock. Status: ready. Manual: WP 0009 p. 75.",
+        "Plan step 2 (fault-table step 1): Check for improper type of fuel. If improper type of fuel is suspected, refer to WP 0016, Table 1, notify next higher maintenance level. Done by: operator; corrective action: next higher maintenance level. Parts: none. Status: ready. Manual: WP 0009 p. 75.",
+        "Plan step 3 (fault-table step 3): Check for generator set overload Check for generator set overload by checking the ammeter (PERCENT RATED CURRENT) on the control panel assembly, refer to WP 0004, Figure 1. If unable to adjust, notify next higher maintenance level. Done by: operator. Parts: none. Status: ready. Manual: WP 0009 p. 76."
+      ]
+    },
+    {
+      "id": "E06",
+      "label": "E06",
+      "route": "diagnosis",
+      "status": "completed",
+      "failures": [],
+      "scores": {
+        "checks": true,
+        "symptom": true,
+        "top1": true,
+        "top3": true,
+        "work_order_approval": true,
+        "tools": true
+      },
+      "hypotheses": [
+        {
+          "step": 2,
+          "cause": "Contaminated fuel",
+          "confidence": 0.8
+        },
+        {
+          "step": 1,
+          "cause": "Dirty air cleaner element",
+          "confidence": 0.6
+        },
+        {
+          "step": 3,
+          "cause": "Restricted exhaust system",
+          "confidence": 0.4
+        }
+      ],
+      "plans": [
+        [
+          2,
+          1
+        ]
+      ],
+      "tool_calls": [
+        {
+          "name": "lookup_fault_table",
+          "args": {
+            "symptom": "Engine does not develop full power"
+          }
+        },
+        {
+          "name": "asset_stats",
+          "args": {
+            "asset_id": "GEN-04",
+            "window_days": 365
+          }
+        },
+        {
+          "name": "query_incidents",
+          "args": {
+            "since": "2026-11-01",
+            "limit": 10,
+            "asset_id": "GEN-04"
+          }
+        },
+        {
+          "name": "search_manual",
+          "args": {
+            "query": "contaminated fuel",
+            "k": 3
+          }
+        }
+      ],
+      "llm_calls": 9,
+      "elapsed_s": 20.34,
+      "wall_s": 20.4,
+      "work_order_id": "WO-0138",
+      "question": "GEN-04 engine does not develop full power since we refuelled; the fuel sample looks cloudy with water",
+      "answer": "The most likely cause of the power loss on GEN-04 is contaminated fuel, as evidenced by the cloudy fuel sample with water (confidence 0.8; evidence: WP 0009 p. 74). The other hypotheses, though possible, are less likely: a dirty air cleaner element (confidence 0.6) and a restricted exhaust system (confidence 0.4), both related to previous failures due to low oil pressure. The plan proceeds by first checking for contaminated fuel (step 1), which the operator will service by replacing the fuel filter/water separator (refer to WP 0017, Servicing). If the issue persists, the operator will then check for a dirty air cleaner element (step 2).",
+      "contexts": [
+        "Fault table, symptom 6, step 1: cause Dirty air cleaner element, done by operator, WP 0009 p. 74.",
+        "Fault table, symptom 6, step 2: cause Contaminated fuel, done by operator, WP 0009 p. 74.",
+        "Fault table, symptom 6, step 3: cause Restricted exhaust system, done by next_higher, WP 0009 p. 74.",
+        "Fault table, symptom 6, step 4: cause Improper type of fuel, done by next_higher, WP 0009 p. 74.",
+        "Statistics of GEN-04: {\"window_days\": 365, \"failures_last_window\": 3, \"failures_by_symptom\": {\"Low oil pressure.\": 2, \"COOLANT TEMPERATURE indicator indicates engine overheating.\": 1}, \"mtbf_days\": 58.5, \"mttr_hours\": 1.4, \"last_intervention\": {\"date\": \"2026-09-07\", \"type\": \"preventive\", \"symptom\": null, \"cause\": \"Scheduled PMCS\", \"action\": \"Quarterly PMCS performed (WP 0011)\", \"wo_id\": \"WO-0111\", \"resolved\": true}, \"repeat_failure\": true, \"open_incidents\": []}",
+        "WP 0009 p. 73 (Troubleshooting procedures): WP 0009 — Troubleshooting procedures\nSymptom 5 (ENGINE): Engine runs erratically or misfires.\nStep 1. Check for dirty air cleaner element. Corrective action: Service air cleaner assembly. refer to WP 0014, Servicing. Cause: Dirty air cleaner element.\nStep 2. Check for contaminated fuel. Corrective action: Service fuel filter/water separator, refer to WP 0017, Servicing. Cause: Contaminated fuel.\nStep 3. Check for improper type of fuel. Corrective action: If improper fuel is suspected, refer to WP 0016, Table 1, notify next higher maintenance level. Cause: Improper type of fuel.",
+        "WP 0009 p. 74 (Troubleshooting procedures): WP 0009 — Troubleshooting procedures\nSymptom 6 (ENGINE): Engine does not develop full power.\nStep 1. Check for dirty air cleaner element. Corrective action: Service air cleaner assembly, refer to WP 0014, Servicing. Cause: Dirty air cleaner element.\nStep 2. Check for contaminated fuel. Corrective action: Service fuel filter/water separator, refer to WP 0017, Servicing. Cause: Contaminated fuel.\nStep 3. Check for restricted exhaust system. Corrective action: Make sure exhaust opening is free from obstructions. If no obstructions are found, notify next higher maintenance level. Cause: Restricted exhaust system.\nStep 4. Check for improper type of fuel. Corrective action: If improper type of fuel is suspected, refer to WP 0016, Table 1, notify next higher maintenance level. Cause: Improper type of fuel.",
+        "WP 0006 p. 63 (Operation under unusual conditions): WP 0006 — Operation under unusual conditions\nOPERATION IN SALT WATER AREAS\nThe generator set will operate at elevations up to 4,000 feet (1,219.1 meters) above sea level without special\nadjustment or reduction in load. At elevations greater than 4,000 feet (1219.1 meters) above sea level, the kilowatt rating is reduced approximately 3.5 percent for each additional 1,000 feet (304.8 meters).\nOPERATION WHILE IN CONTAMINATED AREAS\nThe generator set is capable of being operated by personnel wearing nuclear, biological, or chemical (NBC) protective clothing without special tools or supporting equipment. Refer to FM 3-5, NBC Decontamination for information on decontamination procedures. Specific procedures for the generator set are the following:\n1.\nControl panel indicators sealing gasket, rubber sleeves, and rope draw cords at output terminal access\nports, control panel door gaskets, access door gaskets, rubber tubing, and belts within the engine compartment, coverings for electrical conduits, external water drain tubing, and retaining cords for slave receptacle\ncovers will absorb and retain chemical agents. Replacement of these items is the recommended method of\ndecontamination.\n2.\nLubricants, fuel, coolant, or battery fluids may be present on the external surfaces of the generator set or\ncomponents due to leaks or normal operation. These fluids will absorb NBC agents. The preferred method\nof decontamination is removal of these fluids using conventional decontamination methods in accordance\nwith FM 3-5.\n3.\nContinued decontamination of external generator set surfaces with supertropical bleach (STB)/decontamination solution number 2 (DS2) will degrade clear plastic indicator coverings to a point where reading indicators will become impossible. This problem will become more evident for soldiers wearing protective masks.\nTherefore, the use of STB or DS2 decontamination in these areas should be minimized. Indicators should\nbe decontaminated with warm soapy water.\n4.\nExternal surfaces of the control panel assembly that are marked with painted or stamped lettering will not\nwithstand repeated decontamination with STB or DS2 without degradation of this lettering. Therefore, the\nrecommended method of decontamination for these areas is with warm soapy water.\n5.\nAreas that will entrap contaminants, making efficient decontamination extremely difficult, include the following:\na.\nExposed heads of screws.\nb.\nAreas adjacent to and behind exposed wiring conduits.\nc.\nHinged areas or access doors.\nd.\nRetaining chains for external receptacle covers.\ne.\nAreas around the tie-down/lifting rings, crevices around access doors, external screens covering ventilation areas, the external oil drain valve, and areas adjacent to the external fuel drain valve.\nf.\nAreas behind knobs and switches on the control panel, externally mounted equipment specification\ndata plates, external receptacle covers, access doors, access door locking mechanisms, recessed\nwells for access door handles, fuel cap, load terminal board, slave receptacles, and frequency adjustment controls.\nReplacements of these items, if available, is the preferred method of decontamination. Conventional\nmethods of decontamination should be used on these areas, while stressing the importance of thoroughness and the probability of some degree of continuing contact and vapor hazard.\n6.\nIn an NBC contaminated environment, the generator set should be operated with all access doors closed to\nreduce the effects of contamination.\n7.\nThe use of overhead shelters or chemical protective covers is recommended as an additional means of protection against contamination in accordance with FM 3-5. However, if using covers, care should be taken to\nprovide adequate space for air flow and exhaust.\n8.\nFor additional NBC information, refer to FM 3-3 and FM 3-4. Other services use applicable publications for\nNBC.\nEND OF TASK\nEND OF WORK PACKAGE",
+        "Technician's request: GEN-04 engine does not develop full power since we refuelled; the fuel sample looks cloudy with water",
+        "Hypothesis 1: Contaminated fuel (fault-table step 2, confidence 0.8; evidence: WP 0009 p. 74, fuel sample looks cloudy with water).",
+        "Hypothesis 2: Dirty air cleaner element (fault-table step 1, confidence 0.6; evidence: WP 0009 p. 74, history of 3 failures, 2 related to low oil pressure).",
+        "Hypothesis 3: Restricted exhaust system (fault-table step 3, confidence 0.4; evidence: WP 0009 p. 74, history of 3 failures, 2 related to low oil pressure).",
+        "Plan step 1 (fault-table step 2): Check for contaminated fuel. Service fuel filter/water separator, refer to WP 0017, Servicing. Done by: operator. Parts: none. Status: ready. Manual: WP 0009 p. 74.",
+        "Plan step 2 (fault-table step 1): Check for dirty air cleaner element. Service air cleaner assembly, refer to WP 0014, Servicing. Done by: operator. Parts: Air cleaner element in stock; Cleaning cloth in stock. Status: ready. Manual: WP 0009 p. 74."
+      ]
+    },
+    {
+      "id": "E07",
+      "label": "E07",
+      "route": "diagnosis",
+      "status": "completed",
+      "failures": [],
+      "scores": {
+        "checks": true,
+        "symptom": true,
+        "top1": true,
+        "top3": true,
+        "work_order_approval": true,
+        "tools": true
+      },
+      "hypotheses": [
+        {
+          "step": 2,
+          "cause": "Loose parts or foreign objects",
+          "confidence": 0.8
+        },
+        {
+          "step": 1,
+          "cause": "Low oil level",
+          "confidence": 0.6
+        },
+        {
+          "step": 3,
+          "cause": "Improper type of fuel",
+          "confidence": 0.2
+        }
+      ],
+      "plans": [
+        [
+          2,
+          1,
+          3
+        ]
+      ],
+      "tool_calls": [
+        {
+          "name": "lookup_fault_table",
+          "args": {
+            "symptom": "Engine knocks"
+          }
+        },
+        {
+          "name": "asset_stats",
+          "args": {
+            "asset_id": "GEN-06",
+            "window_days": 365
+          }
+        },
+        {
+          "name": "query_incidents",
+          "args": {
+            "asset_id": "GEN-06",
+            "limit": 10
+          }
+        },
+        {
+          "name": "search_manual",
+          "args": {
+            "query": "loose parts engine compartment",
+            "k": 5
+          }
+        }
+      ],
+      "llm_calls": 9,
+      "elapsed_s": 21.74,
+      "wall_s": 21.8,
+      "work_order_id": "WO-0139",
+      "question": "GEN-06 engine knocks and I can hear something loose rattling in the engine compartment",
+      "answer": "The most likely cause of the knocking on GEN-06 is loose parts or foreign objects (evidence: WP 0009 p. 75, INC-0118), given the sound of something rattling in the engine compartment. A low oil level is less likely but still a possibility (evidence: WP 0009 p. 74, INC-0118). The plan proceeds by first checking for loose parts or foreign objects (step 1), which the operator will do. If no loose parts are found, the operator will then check for a low oil level (step 2). If the knocking persists, the operator will check for an improper type of fuel (step 3), but this is less probable given the current evidence.",
+      "contexts": [
+        "Fault table, symptom 7, step 1: cause Low oil level, done by operator, WP 0009 p. 74.",
+        "Fault table, symptom 7, step 2: cause Loose parts or foreign objects, done by operator, WP 0009 p. 75.",
+        "Fault table, symptom 7, step 3: cause Improper type of fuel, done by next_higher, WP 0009 p. 75.",
+        "Statistics of GEN-06: {\"window_days\": 365, \"failures_last_window\": 1, \"failures_by_symptom\": {\"Low oil pressure.\": 1}, \"mtbf_days\": null, \"mttr_hours\": 1.7, \"last_intervention\": {\"date\": \"2026-09-24\", \"type\": \"corrective\", \"symptom\": \"Low oil pressure.\", \"cause\": \"Low oil level\", \"action\": \"Engine oil topped up (LO 9-6115-642-12)\", \"wo_id\": \"WO-0118\", \"resolved\": true}, \"repeat_failure\": false, \"open_incidents\": []}",
+        "INC-0118 on 2026-09-24, GEN-06: symptom 10, cause Low oil level, action Engine oil topped up (LO 9-6115-642-12), work order WO-0118, resolved True.",
+        "INC-0117 on 2026-09-22, GEN-06: symptom None, cause Scheduled PMCS, action Quarterly PMCS performed (WP 0011), work order WO-0117, resolved True.",
+        "WP 0009 p. 74 (Troubleshooting procedures): WP 0009 — Troubleshooting procedures\nSymptom 7 (ENGINE): Engine knocks.\nStep 1. Check for low lubrication oil level. Corrective action: If necessary add oil, refer to LO 9-6115-642-12. Cause: Low oil level.\nStep 2. Check for loose parts or foreign objects in engine compartment. Corrective action: If no loose parts or foreign objects are found, go to Step 3. Cause: Loose parts or foreign objects.\nStep 3. Check for improper type of fuel. Corrective action: If improper type of fuel is suspected, refer to WP 0016, Table 1, notify next higher maintenance level. Cause: Improper type of fuel.",
+        "WP 0011 p. 95 (PMCS, including lubrication instructions): WP 0011 — PMCS, including lubrication instructions\nNOTE\nIf the equipment must be\nkept in continuos operation, check and service only\nthose items that can be\nchecked and serviced without disrupting operations.\nComplete all checks and\nservices when equipment is\nshut down.\nCheck door panels, hinges, and latches for damage, loose, or corroded items.\nCannot secure door.\nITEM\nNO.\nINTERVAL\nITEM TO BE\nCHECKED OR\nSERVICED\nPROCEDURE\nEQUIPMENT\nNOT READY/\nAVAILABLE IF:\n31\nAfter\nGenerator Set\nExterior: Identification Plates\nOperator\nCheck to ensure identification plates are secure.\n32\nAfter\nGenerator Set\nExterior: Skid\nBase\nOperator\nInspect skid base for cracks and/or corrosion.\nSkid base is cracked\nor shows signs of\nstructural damage.\n33\nAfter\nEngine Assembly\nOperator\nWARNING\nThe fuels in this generator set are highly explosive. Do not smoke or use\nopen flame when performing maintenance. Flames\nand explosion could result\nin severe personal injury or\ndeath.\nInspect for loose, damaged or missing hardware.\nAny loose, damaged\nor missing hardware.\n34\nAfter\nEngine Assembly: Fuel System\nOperator\nInspect for leaks, damage, loose, or missing\nhardware.\nAny fuel leaks, damage, loose, or missing parts.\n35\nAfter\nEngine Assembly: Fuel Filter/Water Separator\nOperator\n1. Inspect for leaks, cracks, damage, proper\nmounting, loose, or missing parts.\nAny fuel leaks.\n2. Drain water from fuel filter/water separator\nWP 0017, Sevicing.\nWater not drained.\n36\nAfter\nEngine Assembly: Lubrication\nSystem\nOperator\n1. Inspect for leaks, damage or missing parts.\nClass III leaks, damage, loose, or missing parts.\n2. Inspect oil level.\nOil level is low.\n3. Inspect for contamination.\nOil shows signs of\ncontamination.\nITEM\nNO.\nINTERVAL\nITEM TO BE\nCHECKED OR\nSERVICED\nPROCEDURE\nEQUIPMENT\nNOT READY/\nAVAILABLE IF:\n37\nAfter\nCooling System:\nRadiator\nOperator\nWARNING\nCooling system operates at\nhigh temperatures. Personal\ninjury or death from burns\nor scalding could result from\ncontact with high pressure\nsteam and/or liquid.\nInspect for leaks, damage, loose, or missing\nparts.\nClass III leaks or\nmissing radiator\ncap.\n38\nAfter\nCooling System:\nHoses\nOperator\nInspect for leaks, cracks, or missing parts.\nClass III leaks or\nmissing clamps or\nhoses.\n39\nAfter\nCooling System:\nFan Belt\nOperator\nInspect for cracks, fraying or looseness.\nBroken or missing\nbelt.\n40\nAfter\nControl Box\nAssembly: Controls and Indicators\nOperator\nInspect for damage or missing parts.\nDamaged or missing\nparts.\nMANDATORY REPLACEMENT PARTS\nThere are no replacement parts required for these PMCS procedures.\nLUBRICATION INSTRUCTIONS\nRefer to LO 9-6115-642-12 for lubrication information.\nEND OF WORK PACKAGE",
+        "WP 0011 p. 90 (PMCS, including lubrication instructions): WP 0011 — PMCS, including lubrication instructions\nITEM\nNO.\nINTERVAL\nITEM TO BE\nCHECKED OR\nSERVICED\nPROCEDURE\nEQUIPMENT\nNOT READY/\nAVAILABLE IF:\n3\nBefore\nGenerator Set\nExterior: Skid\nBase\nOperator\nInspect skid base for cracks and/or corrosion.\nSkid base is cracked\nor shows signs of\nstructural damage.\n4\nBefore\nGenerator Set\nExterior: Acoustical Materials\nOperator\nInspect to ensure acoustical materials, located in\nthe grill areas and under the engine are secure,\nnot damaged, or missing.\n5\nBefore\nEngine Assembly\nOperator\nWARNING\nWith any access door open,\nthe noise level of this generator set when operating\ncould cause hearing damage. Hearing protection\nmust be worn when working\nnear the generator set while\nrunning.\nWARNING\nThe fuels in this generator set are highly explosive. Do not smoke or use\nopen flame when performing maintenance. Flames\nand explosion could result\nin severe personal injury or\ndeath.\nInspect for loose, damaged, or missing hardware.\nAny loose, damaged, or missing\nhardware.\n6\nBefore\nEngine Assembly: Fuel System\nOperator\nInspect for leaks, damage, loose, or missing\nhardware.\nAny fuel leaks, damaged, or missing\nparts.\n7\nBefore\nEngine Assembly: Fuel Filter/Water Separator\nOperator\n1. Inspect for leaks, cracks, damage, proper\nmounting, loose, or missing hardware.\nAny fuel leaks.\n2. Drain water from fuel filter/water separator\nWP 0017, Servicing.\nWater not drained.\n8\nBefore\nEngine Assembly: Lubrication\nSystem\nOperator\n1. Inspect for leaks, damage, loose, or missing\nparts.\nClass III leaks, damage, loose, or missing parts.\nITEM\nNO.\nINTERVAL\nITEM TO BE\nCHECKED OR\nSERVICED\nPROCEDURE\nEQUIPMENT\nNOT READY/\nAVAILABLE IF:\n2. Inspect oil level.\nOil level is low.\n3. Inspect for contamination.\nOil shows signs of\ncontamination.\n9\nBefore\nCooling System:\nRadiator\nOperator",
+        "WP 0011 p. 94 (PMCS, including lubrication instructions): WP 0011 — PMCS, including lubrication instructions\nWARNING\nWith any access door open,\nthe noise level of this generator set when operating\ncould cause hearing damage. Hearing protection\nmust be worn when working\nnear the generator set while\nrunning.\nWARNING\nThe fuels in this generator set are highly explosive. Do not smoke or use\nopen flame when performing maintenance. Flames\nand explosion could result\nin severe personal injury or\ndeath.\nInspect for loose, damaged or missing hardware.\nAny loose, damaged\nor missing hardware.\n24\nDuring\nEngine Assembly: Fuel System\nOperator\nInspect for leaks, damage, loose, or missing\nhardware.\nAny fuel leaks, damage, loose, or missing parts.\nITEM\nNO.\nINTERVAL\nITEM TO BE\nCHECKED OR\nSERVICED\nPROCEDURE\nEQUIPMENT\nNOT READY/\nAVAILABLE IF:\n25\nDuring\nEngine Assembly: Lubrication\nSystem\nOperator\n1. Inspect for leaks, damage or missing parts.\nClass III leaks, damage, loose, or missing parts.\n2. Inspect for contamination.\nOil shows signs of\ncontamination.\n26\nDuring\nCooling\nSystem:Cooling\nFan\nOperator\n1. Inspect for obstruction, damage, or looseness.\nDamaged or loose.\n2. Inspect for unusual noise in fan area.\nUnusual noise from\narea.\n27\nDuring\nCooling System:\nOverflow Bottle\nOperator\nInspect for proper mounting, leaks, or missing\nhardware.\nClass III leaks or\nmissing hardware.\n28\nDuring\nGrounding\nRod Assembly: Ground Rod\nCable and Connections\nOperator\nInspect for damage, corrosion, and loose connections.\nDamaged, corroded,\nor loose connections.\n29\nDuring\nControl Box\nAssembly: Controls and Indicators\nOperator\nWARNING\nHigh Voltage is produced\nwhen this generator set is in\noperation. Improper operation could result in personal\ninjury or death by electrocution.\nInspect indicators are operating properly.\nIndicators are not\noperating properly.\n30\nAfter\nGenerator Set\nExterior: Housing\nOperator",
+        "WP 0009 p. 71 (Troubleshooting procedures): WP 0009 — Troubleshooting procedures\nSymptom 1 (ENGINE): Engine fails to crank.\nStep 1. Check that DEAD CRANK switch is in the NORMAL position. Corrective action: Place switch in NORMAL position. Cause: DEAD CRANK switch not in NORMAL.\nStep 2. Check that DC CONTROL POWER circuit breaker is energized (in). Corrective action: If DC CONTROL POWER circuit breaker is deenergized (out), go to Step 3. Cause: DC CONTROL POWER breaker deenergized.\nStep 3. Check that Emergency Stop Switch is out. Corrective action: Pull Emergency Stop Switch out. Cause: Emergency Stop Switch pushed in.\nStep 4. Defect is Engine Starting/Electrical System. Check battery connections. Corrective action: If loose or corroded, notify next higher maintenance level. Cause: Loose or corroded battery connections.",
+        "Technician's request: GEN-06 engine knocks and I can hear something loose rattling in the engine compartment",
+        "Hypothesis 1: Loose parts or foreign objects (fault-table step 2, confidence 0.8; evidence: WP 0009 p. 75, INC-0118).",
+        "Hypothesis 2: Low oil level (fault-table step 1, confidence 0.6; evidence: WP 0009 p. 74, INC-0118).",
+        "Hypothesis 3: Improper type of fuel (fault-table step 3, confidence 0.2; evidence: WP 0009 p. 75).",
+        "Plan step 1 (fault-table step 2): Check for loose parts or foreign objects in engine compartment. If no loose parts or foreign objects are found, go to Step 3. Done by: operator. Parts: none. Status: ready. Manual: WP 0009 p. 75.",
+        "Plan step 2 (fault-table step 1): Check for low lubrication oil level. If necessary add oil, refer to LO 9-6115-642-12. Done by: operator. Parts: Engine oil 15/40 (MIL-L-2104) in stock. Status: ready. Manual: WP 0009 p. 74.",
+        "Plan step 3 (fault-table step 3): Check for improper type of fuel. If improper type of fuel is suspected, refer to WP 0016, Table 1, notify next higher maintenance level. Done by: operator; corrective action: next higher maintenance level. Parts: none. Status: ready. Manual: WP 0009 p. 75."
+      ]
+    },
+    {
+      "id": "E08",
+      "label": "E08",
+      "route": "diagnosis",
+      "status": "completed",
+      "failures": [],
+      "scores": {
+        "checks": true,
+        "symptom": true,
+        "top1": true,
+        "top3": true,
+        "work_order_approval": true,
+        "tools": true
+      },
+      "hypotheses": [
+        {
+          "step": 1,
+          "cause": "Low oil level",
+          "confidence": 0.8
+        },
+        {
+          "step": 2,
+          "cause": "High coolant temperature",
+          "confidence": 0.15
+        },
+        {
+          "step": 3,
+          "cause": "Low coolant level",
+          "confidence": 0.05
+        }
+      ],
+      "plans": [
+        [
+          1,
+          2,
+          3,
+          4,
+          5
+        ]
+      ],
+      "tool_calls": [
+        {
+          "name": "lookup_fault_table",
+          "args": {
+            "symptom_id": 10
+          }
+        },
+        {
+          "name": "asset_stats",
+          "args": {
+            "asset_id": "GEN-01",
+            "window_days": 365
+          }
+        },
+        {
+          "name": "query_incidents",
+          "args": {
+            "asset_id": "GEN-01",
+            "limit": 10
+          }
+        },
+        {
+          "name": "search_manual",
+          "args": {
+            "query": "engine oil level",
+            "k": 3
+          }
+        }
+      ],
+      "llm_calls": 9,
+      "elapsed_s": 29.37,
+      "wall_s": 29.4,
+      "work_order_id": "WO-0140",
+      "question": "GEN-01 low oil pressure warning, and the dipstick shows the oil below the ADD mark",
+      "answer": "The most likely cause of the low oil pressure on GEN-01 is a low lubrication oil level, as evidenced by the oil level being below the ADD mark on the dipstick (INC-0107, LO 9-6115-642-12). The other hypotheses, such as high coolant temperature and low coolant level, are less likely (evidence: WP 0009 p. 76). The operator will first check and add oil as necessary (step 1), since the required engine oil 15/40 (MIL-L-2104) is in stock. If the oil level is adequate and the low oil pressure persists, the operator will proceed to check the coolant temperature (step 2), and if needed, the coolant level (step 3), which waits for antifreeze (MIL-A-46153) that is out of stock with a lead time of 10 days. If no issues are found, the operator will then check for obstructions in the air intake system (step 4), and finally, if all else fails, check the fan belt for looseness (step 5), which is in stock.",
+      "contexts": [
+        "Fault table, symptom 10, step 1: cause Low oil level, done by operator, WP 0009 p. 76.",
+        "Fault table, symptom 10, step 2: cause High coolant temperature, done by operator, WP 0009 p. 76.",
+        "Fault table, symptom 10, step 3: cause Low coolant level, done by operator, WP 0009 p. 76.",
+        "Fault table, symptom 10, step 4: cause Air intake obstruction, done by operator, WP 0009 p. 76.",
+        "Fault table, symptom 10, step 5: cause Loose fan belt, done by next_higher, WP 0009 p. 76.",
+        "Statistics of GEN-01: {\"window_days\": 365, \"failures_last_window\": 5, \"failures_by_symptom\": {\"Engine stops suddenly.\": 1, \"Engine runs erratically or misfires.\": 1, \"Black exhaust smoke.\": 1, \"Low oil pressure.\": 1, \"BATTERY CHARGE ammeter shows low or no charge.\": 1}, \"mtbf_days\": 47.5, \"mttr_hours\": 3.9, \"last_intervention\": {\"date\": \"2026-10-21\", \"type\": \"corrective\", \"symptom\": \"Black exhaust smoke.\", \"cause\": \"Improper type of fuel\", \"action\": \"Improper fuel reported to next higher level\", \"wo_id\": \"WO-0125\", \"resolved\": true}, \"repeat_failure\": false, \"open_incidents\": []}",
+        "INC-0125 on 2026-10-21, GEN-01: symptom 9, cause Improper type of fuel, action Improper fuel reported to next higher level, work order WO-0125, resolved True.",
+        "INC-0116 on 2026-09-19, GEN-01: symptom None, cause Scheduled PMCS, action Quarterly PMCS performed (WP 0011), work order WO-0116, resolved True.",
+        "INC-0109 on 2026-08-14, GEN-01: symptom 4, cause NO FUEL light lit, action Fuel tank refilled (WP 0016), work order WO-0109, resolved True.",
+        "INC-0107 on 2026-08-02, GEN-01: symptom 10, cause Low oil level, action Engine oil topped up (LO 9-6115-642-12), work order WO-0107, resolved True.",
+        "INC-0101 on 2026-06-23, GEN-01: symptom None, cause Scheduled PMCS, action Quarterly PMCS performed (WP 0011), work order WO-0101, resolved True.",
+        "INC-0092 on 2026-05-13, GEN-01: symptom 12, cause Loose fan belt, action Fan belt issue reported to next higher level, work order WO-0092, resolved True.",
+        "INC-0090 on 2026-04-14, GEN-01: symptom 5, cause Contaminated fuel, action Fuel filter/water separator drained (WP 0017), work order WO-0090, resolved True.",
+        "INC-0084 on 2026-03-19, GEN-01: symptom None, cause Scheduled PMCS, action Quarterly PMCS performed (WP 0011), work order WO-0084, resolved True.",
+        "INC-0067 on 2025-12-18, GEN-01: symptom None, cause Scheduled PMCS, action Quarterly PMCS performed (WP 0011), work order WO-0067, resolved True.",
+        "INC-0060 on 2025-11-10, GEN-01: symptom 4, cause DC CONTROL POWER breaker deenergized, action Tripped breaker reported to next higher level, work order WO-0060, resolved True.",
+        "WP 0009 p. 74 (Troubleshooting procedures): WP 0009 — Troubleshooting procedures\nSymptom 7 (ENGINE): Engine knocks.\nStep 1. Check for low lubrication oil level. Corrective action: If necessary add oil, refer to LO 9-6115-642-12. Cause: Low oil level.\nStep 2. Check for loose parts or foreign objects in engine compartment. Corrective action: If no loose parts or foreign objects are found, go to Step 3. Cause: Loose parts or foreign objects.\nStep 3. Check for improper type of fuel. Corrective action: If improper type of fuel is suspected, refer to WP 0016, Table 1, notify next higher maintenance level. Cause: Improper type of fuel.",
+        "WP 0003 p. 35 (Theory of operation): WP 0003 — Theory of operation\nLUBRICATION SYSTEM\nFigure 4. Engine Lubrication System.\nThe Lubrication System (Figure 4) consists of an oil sump, dipstick, pump, oil pressure sender, and filter. The oil\nsump is a reservoir for engine lubricating oil. The dipstick indicates oil level in the sump. A pump draws oil from\nthe sump and through a screen removing large impurities. The oil then passes through a spin-on type filter where\nd impurities are removed. From the filter, oil enters the engine and is distributed to the engine's internal moving\nparts.\nAfter passing through the engine, the oil returns to the oil sump. The OIL PRESSURE indicator indicates oil pressure sensed by the oil pressure sender in the engine. The engine will shut off automatically if the oil pressure\ndrops to a dangerously low level. The oil level can be checked when the engine is not operating.\nAIR INTAKE AND EXHAUST SYSTEM\nFigure 5. Air Intake and Exhaust System.\nThe Air Intake and Exhaust System (Figure 5). consists of an air cleaner assembly, intake manifold, exhaust manifold and muffler. Ambient air is drawn into the air cleaner assembly where it passes through the air cleaner element.\nAirborne dirt is removed and trapped in the element. A restriction indicator, located on the air cleaner assembly\nhousing, displays red when the air cleaner element should be serviced. Filtered air is drawn out of the air cleaner\nassembly through air intake tubes to the air intake manifold where it passes into the engine and is mixed with fuel\nfrom the injectors.\nThe engine exhaust gases are expelled into the exhaust manifold. The exhaust manifold channels the gases into\nthe muffler that deadens the sound of the exhaust gases. The gases pass from the muffler through the muffler\noutlet and are vented upward from the generator set housing.\nCold outside temperatures make starting the engine difficult. To improve engine starting, a cold weather starting\naid has been provided that features four preheaters.The preheaters warm up the air intake manifold when the\nMASTER SWITCH is in the PREHEAT position\nOUTPUT SUPPLY SYSTEM\nFigure 6. Output Supply System.\nThe Output Supply System (Figure 6) consists primarily of the generator, the output load terminal board, the AC\nvoltage reconnection switch, AM-VM transfer switch and the AC circuit interrupter relay.\nPower created by the generator is supplied through the voltage reconnection switch and the AC output load terminals on the output load terminal board.\nThe voltage reconnection switch allows configuration of the generator set for the following voltage ranges:\n120-Volt, single phase, 2 wire.\n120/240-Volt, single phase, 3 wire,\n120/208-Volt, 3-phase, 4 wire.\nThe AC INTERRUPTER switch closes and opens the AC circuit interrupt relay. This enables or interrupts the\npower flow between the voltage reconnection switch and the output load terminals. The AC circuit interrupter\nrelay is also opened automatically during any of the specified set faults. The voltage regulator senses AC generator output voltage and provides control voltage to the AC generator exciter to maintain the desired AC generator output voltage. The position of the AM-VM transfer switch selects the output load terminals from which current\nand voltage are measured and are indicated on the ammeter (PERCENT RATED CURRENT) and AC volt meter\n(VOLTS AC).\nEND OF WORK PACKAGE",
+        "WP 0018 p. 111 (Lubrication system: inspection, servicing): WP 0018 — Lubrication system: inspection, servicing\nINITIAL SETUP:\nTools and Special Tools\nGenerator Mechanical Tool Kit P/\nN (S25885) (NSN 4910-01-490-6453)\nPersonnel Required\nOne (1): Power Generation Mechanic\n(91D)\nReferences\nWP 0005, Stopping Procedure\nLO 9-6115-642-12\nEquipment Condition\nGrounded, Off & Operational\nINSPECTION\n1.\nShut down generator set, refer to WP 0005, Stopping Procedure.\n2.\nOpen both engine access doors.\n3.\nInspect engine assembly for oil leaks.\n4.\nCheck for damage, proper mounting, or missing parts.\n5.\nCheck engine crankcase oil level. Refer to LO 9-6115-642-12.\n6.\nClose both engine access doors.\nEND OF TASK\nSERVICING\n1.\nShut down generator set, refer to WP 0005, Stopping Procedure.\n2.\nOpen left engine access door.\n3.\nRemove oil filler cap.\n4.\nAdd oil to engine crankcase. Refer to LO 9-6115-642-12.\n5.\nInstall oil filler cap.\n6.\nClose left engine access door.\nEND OF TASK\nEND OF WORK PACKAGE",
+        "Technician's request: GEN-01 low oil pressure warning, and the dipstick shows the oil below the ADD mark",
+        "Hypothesis 1: Low oil level (fault-table step 1, confidence 0.8; evidence: WP 0009 p. 76, INC-0107, LO 9-6115-642-12).",
+        "Hypothesis 2: High coolant temperature (fault-table step 2, confidence 0.15; evidence: WP 0009 p. 76).",
+        "Hypothesis 3: Low coolant level (fault-table step 3, confidence 0.05; evidence: WP 0009 p. 76).",
+        "Plan step 1 (fault-table step 1): Check for low lubrication oil level. If necessary add oil, refer to LO 9-6115-642-12. Done by: operator. Parts: Engine oil 15/40 (MIL-L-2104) in stock. Status: ready. Manual: WP 0009 p. 76.",
+        "Plan step 2 (fault-table step 2): Check for high coolant temperature, above 200 °F (93 °C), refer to WP 0004, Table 1, Item 3. If coolant temperature is high, go to Step 3. Done by: operator. Parts: none. Status: ready. Manual: WP 0009 p. 76.",
+        "Plan step 3 (fault-table step 3): Check coolant level. If low, add coolant, refer to WP 0015, Servicing. If full, go to Step 4. Done by: operator. Parts: Antifreeze (MIL-A-46153) out of stock (lead time 10 days). Status: awaiting part. Manual: WP 0009 p. 76.",
+        "Plan step 4 (fault-table step 4): Check for obstruction in air intake system. If obstructions are found, remove debris. If no obstructions are found, go to Step 5. Done by: operator. Parts: none. Status: ready. Manual: WP 0009 p. 76.",
+        "Plan step 5 (fault-table step 5): Check for loose fan belt. If loose, notify next higher maintenance level. Done by: operator; corrective action: next higher maintenance level. Parts: Fan belt in stock. Status: ready. Manual: WP 0009 p. 76."
+      ]
+    },
+    {
+      "id": "E09",
+      "label": "E09",
+      "route": "diagnosis",
+      "status": "completed",
+      "failures": [],
+      "scores": {
+        "checks": true,
+        "symptom": true,
+        "top1": true,
+        "top3": true,
+        "work_order_approval": true,
+        "tools": true
+      },
+      "hypotheses": [
+        {
+          "step": 1,
+          "cause": "VOLTAGE adjust potentiometer misadjusted",
+          "confidence": 0.8
+        },
+        {
+          "step": 2,
+          "cause": "Loose or broken voltmeter wires",
+          "confidence": 0.2
+        }
+      ],
+      "plans": [
+        [
+          1
+        ]
+      ],
+      "tool_calls": [
+        {
+          "name": "lookup_fault_table",
+          "args": {
+            "symptom": "AC voltmeter shows low voltage"
+          }
+        },
+        {
+          "name": "asset_stats",
+          "args": {
+            "asset_id": "GEN-04",
+            "window_days": 365
+          }
+        },
+        {
+          "name": "query_incidents",
+          "args": {
+            "since": "2026-01-01",
+            "asset_id": "GEN-04"
+          }
+        },
+        {
+          "name": "search_manual",
+          "args": {
+            "query": "how to adjust VOLTAGE adjust potentiometer",
+            "k": 3
+          }
+        }
+      ],
+      "llm_calls": 9,
+      "elapsed_s": 20.49,
+      "wall_s": 20.5,
+      "work_order_id": "WO-0141",
+      "question": "GEN-04 AC voltmeter shows low voltage after someone turned the VOLTAGE adjust knob",
+      "answer": "The most likely cause of the low voltage reading on the AC voltmeter for GEN-04 is that the VOLTAGE adjust potentiometer was misadjusted (INC-0094, INC-0080, evidence: WP 0009 p. 78). A loose or broken voltmeter wire is less likely (evidence: WP 0009 p. 79). The operator first checks if the AM-VM transfer switch position corresponds to the readings on the AC voltmeter (step 1). If necessary, the operator will adjust the VOLTAGE adjust potentiometer (step 1).",
+      "contexts": [
+        "Fault table, symptom 14, step 1: cause VOLTAGE adjust potentiometer misadjusted, done by operator, WP 0009 p. 78.",
+        "Fault table, symptom 14, step 2: cause Loose or broken voltmeter wires, done by next_higher, WP 0009 p. 79.",
+        "Statistics of GEN-04: {\"window_days\": 365, \"failures_last_window\": 3, \"failures_by_symptom\": {\"Low oil pressure.\": 2, \"COOLANT TEMPERATURE indicator indicates engine overheating.\": 1}, \"mtbf_days\": 58.5, \"mttr_hours\": 1.4, \"last_intervention\": {\"date\": \"2026-09-07\", \"type\": \"preventive\", \"symptom\": null, \"cause\": \"Scheduled PMCS\", \"action\": \"Quarterly PMCS performed (WP 0011)\", \"wo_id\": \"WO-0111\", \"resolved\": true}, \"repeat_failure\": true, \"open_incidents\": []}",
+        "INC-0111 on 2026-09-07, GEN-04: symptom None, cause Scheduled PMCS, action Quarterly PMCS performed (WP 0011), work order WO-0111, resolved True.",
+        "INC-0098 on 2026-06-14, GEN-04: symptom None, cause Scheduled PMCS, action Quarterly PMCS performed (WP 0011), work order WO-0098, resolved True.",
+        "INC-0094 on 2026-06-03, GEN-04: symptom 10, cause Low oil level, action Engine oil topped up (LO 9-6115-642-12), work order WO-0094, resolved True.",
+        "INC-0081 on 2026-03-12, GEN-04: symptom None, cause Scheduled PMCS, action Quarterly PMCS performed (WP 0011), work order WO-0081, resolved True.",
+        "INC-0080 on 2026-03-05, GEN-04: symptom 10, cause Low coolant level, action Coolant topped up, work order WO-0080, resolved True.",
+        "INC-0075 on 2026-02-06, GEN-04: symptom 11, cause Low oil level, action Engine oil topped up (LO 9-6115-642-12), work order WO-0075, resolved True.",
+        "WP 0009 p. 78 (Troubleshooting procedures): WP 0009 — Troubleshooting procedures\nSymptom 14 (ELECTRICAL SYSTEM): AC voltmeter (VOLTS AC) indicates low voltage.\nStep 1. Check that AM-VM transfer switch position corresponds to readings on the AC voltmeter (VOLTS AC), refer to WP 0011, Table 1. Corrective action: Set VOLTAGE adjust potentiometer. Cause: VOLTAGE adjust potentiometer misadjusted.\nStep 2. Check for loose or broken wires at back of AM-VM transfer switch VOLTAGE adjust potentiometer. and AC voltmeter (VOLTS AC). Corrective action: If wires are loose or broken, notify next higher maintenance level. Cause: Loose or broken voltmeter wires.",
+        "WP 0009 p. 79 (Troubleshooting procedures): WP 0009 — Troubleshooting procedures\nSymptom 15 (ELECTRICAL SYSTEM): AC voltmeter (VOLTS AC) indicates correct voltage, but frequency meter (HERTZ) is off scale.\nStep 1. Check FREQUENCY adjust control. Corrective action: Set FREQUENCY adjust control. Cause: FREQUENCY adjust control misadjusted.\nStep 2. Check for loose or broken wires at back of FREQUENCY adjust control. Corrective action: If wires are loose or broken, notify next higher maintenance level. Cause: Loose or broken frequency control wires.",
+        "WP 0004 p. 44 (Description and use of operator controls and indicators): WP 0004 — Description and use of operator controls and indicators\nPUSH TEST RESET LAMPS\nTests and resets fault indicator lamps.\nKEY\nCONTROL/INDICATOR\nFUNCTION\n5\nOVER LOAD indicator\nLights when current in any phase exceeds 110 percent of rated\ncurrent.\n6\nGROUND FAULT CIRCUIT INTERRUPTER TEST pushbutton\nTests Ground Fault Circuit Interrupter.\n7\nGround Fault Circuit Interrupter indicator\nMechanically trips red indicator, at ground fault condition in circuit\nof convenience receptacle.\n8\nGround Fault Circuit Interrupter\nPUSH TO TEST Pushbutton\nDepress to reset Ground Fault Circuit Interrupter after test or\nground fault has occurred.\n9\nSHORT CIRCUIT indicator\nLights when generator set output in any phase exceeds 425±25\npercent of rated current.\n10\nLOW OIL PRESSURE indicator\nLights when engine lubrication systems pressure is less than 15 +\n3 psi (103.4±20.7 kPa) during engine operation.\n11\nConvenience Receptacle Overload\nCircuit Breaker (10-amp in-line fuse\non generator sets, contract number\nDAAK01-88-D-D080)\nCircuit breaker trips on when load on convenience receptacle\nexceeds 10 amps (fuse blows on generator sets, contract number\nDAAK01-88-D-D080).\nFREQUENCY ADJUST CONTROL\nThe frequency adjust control (Figure 3), is to the left and below the control panel. Table 3 describes each part and\nits function.\nTable 3. Frequency Adjust Control.\nFigure 3. Frequency Adjust Control.\nKEY\nCONTROL/INDICATOR\nFUNCTION\n1\nLocking Ring\nTurn locking ring counterclockwise to unlock frequency adjust control. Turn locking ring clockwise to lock frequency adjust control at\ndesired setting.\nKEY\nCONTROL/INDICATOR\nFUNCTION\n2\nFrequency adjust button\nPress frequency adjust button and pull frequency adjust knob to\nincrease frequency. Press frequency adjust button and push frequency adjust knob to decrease frequency. This enables a rapid\nadjustment of frequency.\n3\nFrequency adjust knob\nTurn knob clockwise to increase frequency and counterclockwise\nto decrease frequency. This provides a fine adjustment in frequency.\nEND OF WORK PACKAGE",
+        "Technician's request: GEN-04 AC voltmeter shows low voltage after someone turned the VOLTAGE adjust knob",
+        "Hypothesis 1: VOLTAGE adjust potentiometer misadjusted (fault-table step 1, confidence 0.8; evidence: WP 0009 p. 78, INC-0094, INC-0080).",
+        "Hypothesis 2: Loose or broken voltmeter wires (fault-table step 2, confidence 0.2; evidence: WP 0009 p. 79).",
+        "Plan step 1 (fault-table step 1): Check that AM-VM transfer switch position corresponds to readings on the AC voltmeter (VOLTS AC), refer to WP 0011, Table 1. Set VOLTAGE adjust potentiometer. Done by: operator. Parts: none. Status: ready. Manual: WP 0009 p. 78."
+      ]
+    },
+    {
+      "id": "E10",
+      "label": "E10",
+      "route": "diagnosis",
+      "status": "completed",
+      "failures": [],
+      "scores": {
+        "checks": true,
+        "symptom": true,
+        "top1": true,
+        "top3": true,
+        "work_order_approval": true,
+        "tools": true
+      },
+      "hypotheses": [
+        {
+          "step": 2,
+          "cause": "Loose fan belt",
+          "confidence": 0.8
+        },
+        {
+          "step": 1,
+          "cause": "Blown BATTERY CHARGER FUSE",
+          "confidence": 0.15
+        },
+        {
+          "step": 3,
+          "cause": "Loose or broken charging wires",
+          "confidence": 0.05
+        }
+      ],
+      "plans": [
+        [
+          2,
+          1,
+          3
+        ]
+      ],
+      "tool_calls": [
+        {
+          "name": "lookup_fault_table",
+          "args": {
+            "symptom_id": 12
+          }
+        },
+        {
+          "name": "asset_stats",
+          "args": {
+            "asset_id": "GEN-06",
+            "window_days": 365
+          }
+        },
+        {
+          "name": "query_incidents",
+          "args": {
+            "since": "2025-01-01",
+            "asset_id": "GEN-06"
+          }
+        },
+        {
+          "name": "search_manual",
+          "args": {
+            "query": "fan belt",
+            "k": 3
+          }
+        }
+      ],
+      "llm_calls": 9,
+      "elapsed_s": 19.28,
+      "wall_s": 19.3,
+      "work_order_id": "WO-0142",
+      "question": "GEN-06 battery charge ammeter shows no charge and the fan belt looks slack",
+      "answer": "The most likely cause of the low battery charge on GEN-06 is a loose fan belt, given the evidence of the belt looking slack (INC-0118). A blown battery charger fuse or loose/broken charging wires are less probable, with the fan belt issue having a confidence level of 0.8. The operator will first check and tighten the fan belt (step 1). If the belt is not loose, the operator will proceed to check the battery charger fuse (step 2) and then check for any loose or broken wires (step 3).",
+      "contexts": [
+        "Fault table, symptom 12, step 1: cause Blown BATTERY CHARGER FUSE, done by next_higher, WP 0009 p. 77.",
+        "Fault table, symptom 12, step 2: cause Loose fan belt, done by next_higher, WP 0009 p. 78.",
+        "Fault table, symptom 12, step 3: cause Loose or broken charging wires, done by next_higher, WP 0009 p. 78.",
+        "Statistics of GEN-06: {\"window_days\": 365, \"failures_last_window\": 1, \"failures_by_symptom\": {\"Low oil pressure.\": 1}, \"mtbf_days\": null, \"mttr_hours\": 1.7, \"last_intervention\": {\"date\": \"2026-09-24\", \"type\": \"corrective\", \"symptom\": \"Low oil pressure.\", \"cause\": \"Low oil level\", \"action\": \"Engine oil topped up (LO 9-6115-642-12)\", \"wo_id\": \"WO-0118\", \"resolved\": true}, \"repeat_failure\": false, \"open_incidents\": []}",
+        "INC-0118 on 2026-09-24, GEN-06: symptom 10, cause Low oil level, action Engine oil topped up (LO 9-6115-642-12), work order WO-0118, resolved True.",
+        "INC-0117 on 2026-09-22, GEN-06: symptom None, cause Scheduled PMCS, action Quarterly PMCS performed (WP 0011), work order WO-0117, resolved True.",
+        "WP 0009 p. 77 (Troubleshooting procedures): WP 0009 — Troubleshooting procedures\nSymptom 11 (COOLING SYSTEM): COOLANT TEMPERATURE indicator indicates engine overheating.\nStep 1. Check for generator set overload by checking the ammeter (PERCENT RATED CURRENT) on the control panel assembly, refer to WP 0004, Table 1. Corrective action: If unable to adjust, notify next higher maintenance level. Cause: Generator set overload.\nStep 2. Check coolant level. Corrective action: If low, add coolant, refer to WP 0015, Servicing. If full, go to Step 3. Cause: Low coolant level.\nStep 3. Check for low lubrication oil level. Corrective action: If necessary add oil, refer to LO 9-6115-642-12. If full, go to Step 4. Cause: Low oil level.\nStep 4. Check for obstruction in air intake system. Corrective action: If obstructions are found, remove debris. If no obstructions are found, go to Step 5. Cause: Air intake obstruction.\nStep 5. Check for loose fan belt. Corrective action: If loose, notify next higher maintenance level. Cause: Loose fan belt.",
+        "WP 0009 p. 76 (Troubleshooting procedures): WP 0009 — Troubleshooting procedures\nSymptom 10 (LUBRICATING SYSTEM): Low oil pressure.\nStep 1. Check for low lubrication oil level. Corrective action: If necessary add oil, refer to LO 9-6115-642-12. Cause: Low oil level.\nStep 2. Check for high coolant temperature, above 200 °F (93 °C), refer to WP 0004, Table 1, Item 3. Corrective action: If coolant temperature is high, go to Step 3. Cause: High coolant temperature.\nStep 3. Check coolant level. If low, add coolant, refer to WP 0015, Servicing. Corrective action: If full, go to Step 4. Cause: Low coolant level.\nStep 4. Check for obstruction in air intake system. Corrective action: If obstructions are found, remove debris. If no obstructions are found, go to Step 5. Cause: Air intake obstruction.\nStep 5. Check for loose fan belt. Corrective action: If loose, notify next higher maintenance level. Cause: Loose fan belt.",
+        "WP 0009 p. 77 (Troubleshooting procedures): WP 0009 — Troubleshooting procedures\nSymptom 12 (ELECTRICAL SYSTEM): BATTERY CHARGE ammeter shows low or no charge.\nStep 1. Check BATTERY CHARGER FUSE. Corrective action: If BATTERY CHARGER FUSE (WP 0004, Table 1, Item 21) is blown, notify next higher maintenance level. Cause: Blown BATTERY CHARGER FUSE.\nStep 2. Check fan belt. Corrective action: If fan belt is loose, notify next higher maintenance level. Cause: Loose fan belt.\nStep 3. Check for loose or broken wires. Corrective action: Check for loose or broken wires at the back of the battery charging alternator (WP 0004, Figure 1) and BATTERY CHARGE ammeter (WP 0004, Table 1, Item 18). If wires are loose or broken, notify next higher maintenance level. Cause: Loose or broken charging wires.",
+        "Technician's request: GEN-06 battery charge ammeter shows no charge and the fan belt looks slack",
+        "Hypothesis 1: Loose fan belt (fault-table step 2, confidence 0.8; evidence: fan belt looks slack, INC-0118).",
+        "Hypothesis 2: Blown BATTERY CHARGER FUSE (fault-table step 1, confidence 0.15; evidence: Blown BATTERY CHARGER FUSE (WP 0009 p. 77)).",
+        "Hypothesis 3: Loose or broken charging wires (fault-table step 3, confidence 0.05; evidence: Loose or broken charging wires (WP 0009 p. 77)).",
+        "Plan step 1 (fault-table step 2): Check fan belt. If fan belt is loose, notify next higher maintenance level. Done by: operator; corrective action: next higher maintenance level. Parts: Fan belt in stock. Status: ready. Manual: WP 0009 p. 78.",
+        "Plan step 2 (fault-table step 1): Check BATTERY CHARGER FUSE. If BATTERY CHARGER FUSE (WP 0004, Table 1, Item 21) is blown, notify next higher maintenance level. Done by: operator; corrective action: next higher maintenance level. Parts: Battery charger fuse in stock. Status: ready. Manual: WP 0009 p. 77.",
+        "Plan step 3 (fault-table step 3): Check for loose or broken wires. Check for loose or broken wires at the back of the battery charging alternator (WP 0004, Figure 1) and BATTERY CHARGE ammeter (WP 0004, Table 1, Item 18). If wires are loose or broken, notify next higher maintenance level. Done by: operator; corrective action: next higher maintenance level. Parts: none. Status: ready. Manual: WP 0009 p. 78."
+      ]
+    },
+    {
+      "id": "E11",
+      "label": "E11",
+      "route": "diagnosis",
+      "status": "cancelled",
+      "failures": [],
+      "scores": {
+        "checks": true,
+        "symptom": true,
+        "top1": true,
+        "top3": true,
+        "work_order_approval": true,
+        "tools": true
+      },
+      "hypotheses": [
+        {
+          "step": 1,
+          "cause": "Low oil level",
+          "confidence": 0.9
+        },
+        {
+          "step": 2,
+          "cause": "Loose parts or foreign objects",
+          "confidence": 0.05
+        },
+        {
+          "step": 3,
+          "cause": "Improper type of fuel",
+          "confidence": 0.05
+        }
+      ],
+      "plans": [
+        [
+          1,
+          2,
+          3
+        ]
+      ],
+      "tool_calls": [
+        {
+          "name": "lookup_fault_table",
+          "args": {
+            "symptom": "engine knocks when it gets warm"
+          }
+        },
+        {
+          "name": "asset_stats",
+          "args": {
+            "asset_id": "GEN-02",
+            "window_days": 365
+          }
+        },
+        {
+          "name": "query_incidents",
+          "args": {
+            "asset_id": "GEN-02",
+            "symptom_id": 7,
+            "since": "2025-01-01",
+            "limit": 10
+          }
+        },
+        {
+          "name": "search_manual",
+          "args": {
+            "query": "low oil level",
+            "k": 3
+          }
+        }
+      ],
+      "llm_calls": 8,
+      "elapsed_s": 19.02,
+      "wall_s": 19.0,
+      "work_order_id": null,
+      "question": "GEN-02 engine knocks when it gets warm",
+      "answer": "",
+      "contexts": [
+        "Fault table, symptom 7, step 1: cause Low oil level, done by operator, WP 0009 p. 74.",
+        "Fault table, symptom 7, step 2: cause Loose parts or foreign objects, done by operator, WP 0009 p. 75.",
+        "Fault table, symptom 7, step 3: cause Improper type of fuel, done by next_higher, WP 0009 p. 75.",
+        "Statistics of GEN-02: {\"window_days\": 365, \"failures_last_window\": 9, \"failures_by_symptom\": {\"Engine cranks but fails to start.\": 2, \"Engine knocks.\": 2, \"Engine fails to crank.\": 1, \"Engine does not develop full power.\": 1, \"Low oil pressure.\": 1, \"BATTERY CHARGE ammeter shows low or no charge.\": 1, \"AC voltmeter (VOLTS AC) fluctuates.\": 1}, \"mtbf_days\": 32.2, \"mttr_hours\": 4.1, \"last_intervention\": {\"date\": \"2026-10-06\", \"type\": \"corrective\", \"symptom\": \"Engine does not develop full power.\", \"cause\": \"Contaminated fuel\", \"action\": \"Fuel filter/water separator drained (WP 0017)\", \"wo_id\": \"WO-0123\", \"resolved\": true}, \"repeat_failure\": true, \"open_incidents\": []}",
+        "INC-0104 on 2026-07-08, GEN-02: symptom 7, cause Low oil level, action Engine oil topped up (LO 9-6115-642-12), work order WO-0104, resolved True.",
+        "INC-0073 on 2026-01-21, GEN-02: symptom 7, cause Low oil level, action Engine oil topped up (LO 9-6115-642-12), work order WO-0073, resolved True.",
+        "WP 0009 p. 76 (Troubleshooting procedures): WP 0009 — Troubleshooting procedures\nSymptom 10 (LUBRICATING SYSTEM): Low oil pressure.\nStep 1. Check for low lubrication oil level. Corrective action: If necessary add oil, refer to LO 9-6115-642-12. Cause: Low oil level.\nStep 2. Check for high coolant temperature, above 200 °F (93 °C), refer to WP 0004, Table 1, Item 3. Corrective action: If coolant temperature is high, go to Step 3. Cause: High coolant temperature.\nStep 3. Check coolant level. If low, add coolant, refer to WP 0015, Servicing. Corrective action: If full, go to Step 4. Cause: Low coolant level.\nStep 4. Check for obstruction in air intake system. Corrective action: If obstructions are found, remove debris. If no obstructions are found, go to Step 5. Cause: Air intake obstruction.\nStep 5. Check for loose fan belt. Corrective action: If loose, notify next higher maintenance level. Cause: Loose fan belt.",
+        "WP 0009 p. 74 (Troubleshooting procedures): WP 0009 — Troubleshooting procedures\nSymptom 7 (ENGINE): Engine knocks.\nStep 1. Check for low lubrication oil level. Corrective action: If necessary add oil, refer to LO 9-6115-642-12. Cause: Low oil level.\nStep 2. Check for loose parts or foreign objects in engine compartment. Corrective action: If no loose parts or foreign objects are found, go to Step 3. Cause: Loose parts or foreign objects.\nStep 3. Check for improper type of fuel. Corrective action: If improper type of fuel is suspected, refer to WP 0016, Table 1, notify next higher maintenance level. Cause: Improper type of fuel.",
+        "WP 0003 p. 35 (Theory of operation): WP 0003 — Theory of operation\nLUBRICATION SYSTEM\nFigure 4. Engine Lubrication System.\nThe Lubrication System (Figure 4) consists of an oil sump, dipstick, pump, oil pressure sender, and filter. The oil\nsump is a reservoir for engine lubricating oil. The dipstick indicates oil level in the sump. A pump draws oil from\nthe sump and through a screen removing large impurities. The oil then passes through a spin-on type filter where\nd impurities are removed. From the filter, oil enters the engine and is distributed to the engine's internal moving\nparts.\nAfter passing through the engine, the oil returns to the oil sump. The OIL PRESSURE indicator indicates oil pressure sensed by the oil pressure sender in the engine. The engine will shut off automatically if the oil pressure\ndrops to a dangerously low level. The oil level can be checked when the engine is not operating.\nAIR INTAKE AND EXHAUST SYSTEM\nFigure 5. Air Intake and Exhaust System.\nThe Air Intake and Exhaust System (Figure 5). consists of an air cleaner assembly, intake manifold, exhaust manifold and muffler. Ambient air is drawn into the air cleaner assembly where it passes through the air cleaner element.\nAirborne dirt is removed and trapped in the element. A restriction indicator, located on the air cleaner assembly\nhousing, displays red when the air cleaner element should be serviced. Filtered air is drawn out of the air cleaner\nassembly through air intake tubes to the air intake manifold where it passes into the engine and is mixed with fuel\nfrom the injectors.\nThe engine exhaust gases are expelled into the exhaust manifold. The exhaust manifold channels the gases into\nthe muffler that deadens the sound of the exhaust gases. The gases pass from the muffler through the muffler\noutlet and are vented upward from the generator set housing.\nCold outside temperatures make starting the engine difficult. To improve engine starting, a cold weather starting\naid has been provided that features four preheaters.The preheaters warm up the air intake manifold when the\nMASTER SWITCH is in the PREHEAT position\nOUTPUT SUPPLY SYSTEM\nFigure 6. Output Supply System.\nThe Output Supply System (Figure 6) consists primarily of the generator, the output load terminal board, the AC\nvoltage reconnection switch, AM-VM transfer switch and the AC circuit interrupter relay.\nPower created by the generator is supplied through the voltage reconnection switch and the AC output load terminals on the output load terminal board.\nThe voltage reconnection switch allows configuration of the generator set for the following voltage ranges:\n120-Volt, single phase, 2 wire.\n120/240-Volt, single phase, 3 wire,\n120/208-Volt, 3-phase, 4 wire.\nThe AC INTERRUPTER switch closes and opens the AC circuit interrupt relay. This enables or interrupts the\npower flow between the voltage reconnection switch and the output load terminals. The AC circuit interrupter\nrelay is also opened automatically during any of the specified set faults. The voltage regulator senses AC generator output voltage and provides control voltage to the AC generator exciter to maintain the desired AC generator output voltage. The position of the AM-VM transfer switch selects the output load terminals from which current\nand voltage are measured and are indicated on the ammeter (PERCENT RATED CURRENT) and AC volt meter\n(VOLTS AC).\nEND OF WORK PACKAGE"
+      ]
+    },
+    {
+      "id": "Q05",
+      "label": "Q05",
+      "route": "question",
+      "status": "answered",
+      "failures": [],
+      "scores": {
+        "checks": true,
+        "history_exact": true,
+        "tools": true
+      },
+      "hypotheses": [],
+      "plans": [],
+      "tool_calls": [
+        {
+          "name": "asset_stats",
+          "args": {
+            "asset_id": "GEN-05",
+            "window_days": 365
+          }
+        }
+      ],
+      "llm_calls": 3,
+      "elapsed_s": 3.64,
+      "wall_s": 3.6,
+      "work_order_id": null,
+      "question": "What is the MTBF of GEN-05 over the last 365 days, in days?",
+      "answer": "The MTBF of GEN-05 over the last 365 days is 20.2 days. This information is derived from the asset statistics for GEN-05, which covers the period from 2025-11-30 to 2026-11-30.",
+      "contexts": [
+        "Statistics of GEN-05: {\"window_days\": 365, \"failures_last_window\": 18, \"failures_by_symptom\": {\"Engine runs erratically or misfires.\": 6, \"Engine does not develop full power.\": 2, \"COOLANT TEMPERATURE indicator indicates engine overheating.\": 2, \"Engine knocks.\": 1, \"Black exhaust smoke.\": 1, \"BATTERY CHARGE ammeter shows low or no charge.\": 1, \"BATTERY CHARGE ammeter shows excessive charging after prolonged operation.\": 1, \"AC voltmeter (VOLTS AC) indicates low voltage.\": 1, \"AC voltmeter (VOLTS AC) indicates correct voltage, but frequency meter (HERTZ) is off scale.\": 1, \"AC voltmeter (VOLTS AC) fluctuates.\": 1, \"No voltage at the Convenience Receptacle.\": 1}, \"mtbf_days\": 20.2, \"mttr_hours\": 5.9, \"last_intervention\": {\"date\": \"2026-11-21\", \"type\": \"corrective\", \"symptom\": \"COOLANT TEMPERATURE indicator indicates engine overheating.\", \"cause\": \"Loose fan belt\", \"action\": \"Fan belt issue reported to next higher level\", \"wo_id\": \"WO-0129\", \"resolved\": true}, \"repeat_failure\": true, \"open_incidents\": []}"
+      ]
+    },
+    {
+      "id": "Q10",
+      "label": "Q10",
+      "route": "question",
+      "status": "answered",
+      "failures": [],
+      "scores": {
+        "checks": true,
+        "history_exact": true,
+        "tools": true
+      },
+      "hypotheses": [],
+      "plans": [],
+      "tool_calls": [
+        {
+          "name": "asset_stats",
+          "args": {
+            "asset_id": "GEN-03",
+            "window_days": 365
+          }
+        }
+      ],
+      "llm_calls": 3,
+      "elapsed_s": 3.9,
+      "wall_s": 3.9,
+      "work_order_id": null,
+      "question": "How many failures did GEN-03 have over the last 365 days?",
+      "answer": "GEN-03 had 9 failures over the last 365 days. The most common symptoms were coolant temperature issues (3 times), engine failure to crank (2 times), and battery charge issues (2 times). The mean time between failures (MTBF) was 35.1 days, and the mean time to repair (MTTR) was 7 hours. The last intervention was on 2026-10-25 to resolve an engine cranking issue. There is a repeat failure pattern, and there is one open incident related to a low battery charge due to a loose fan belt.",
+      "contexts": [
+        "Statistics of GEN-03: {\"window_days\": 365, \"failures_last_window\": 9, \"failures_by_symptom\": {\"COOLANT TEMPERATURE indicator indicates engine overheating.\": 3, \"Engine fails to crank.\": 2, \"BATTERY CHARGE ammeter shows low or no charge.\": 2, \"Engine cranks but fails to start.\": 1, \"AC CIRCUIT INTERRUPTER light fails to light when AC CIRCUIT INTERRUPTER switch is closed.\": 1}, \"mtbf_days\": 35.1, \"mttr_hours\": 7.0, \"last_intervention\": {\"date\": \"2026-10-25\", \"type\": \"corrective\", \"symptom\": \"Engine fails to crank.\", \"cause\": \"DEAD CRANK switch not in NORMAL\", \"action\": \"DEAD CRANK switch set to NORMAL\", \"wo_id\": \"WO-0127\", \"resolved\": true}, \"repeat_failure\": true, \"open_incidents\": [{\"date\": \"2026-09-16\", \"symptom\": \"BATTERY CHARGE ammeter shows low or no charge.\", \"cause\": \"Loose fan belt\", \"action\": \"Fan belt worn, replacement requested\", \"wo_id\": \"WO-0115\"}]}"
+      ]
+    },
+    {
+      "id": "Q11",
+      "label": "Q11",
+      "route": "question",
+      "status": "escalated",
+      "failures": [
+        "status: expected 'answered', got 'escalated'"
+      ],
+      "scores": {
+        "checks": false,
+        "history_exact": false,
+        "tools": false
+      },
+      "hypotheses": [],
+      "plans": [],
+      "tool_calls": [],
+      "llm_calls": 1,
+      "elapsed_s": 0.68,
+      "wall_s": 0.7,
+      "work_order_id": null,
+      "question": "What was the mean downtime (MTTR) of GEN-03 over the last 180 days, in hours?",
+      "answer": "",
+      "contexts": []
+    },
+    {
+      "id": "M04",
+      "label": "M04",
+      "route": "question",
+      "status": "answered",
+      "failures": [],
+      "scores": {
+        "checks": true,
+        "manual_wp": true,
+        "tools": true
+      },
+      "hypotheses": [],
+      "plans": [],
+      "tool_calls": [
+        {
+          "name": "search_manual",
+          "args": {
+            "query": "how to add battery electrolyte",
+            "k": 1
+          }
+        }
+      ],
+      "llm_calls": 3,
+      "elapsed_s": 2.62,
+      "wall_s": 2.6,
+      "work_order_id": null,
+      "question": "Battery electrolyte looks low. How do I top up the batteries?",
+      "answer": "To top up the batteries, you should refer to the manual section WP 0013, which provides detailed procedures for adding battery electrolyte. The troubleshooting step indicates that if the electrolyte level is low, you need to add more to bring it to the correct level. Please consult the manual for specific instructions and safety precautions.",
+      "contexts": [
+        "WP 0009 p. 78 (Troubleshooting procedures): WP 0009 — Troubleshooting procedures\nSymptom 13 (ELECTRICAL SYSTEM): BATTERY CHARGE ammeter shows excessive charging after prolonged operation.\nStep 1. Check batteries for low electrolyte level. Corrective action: If low refer to WP 0013. If level is correct, go to step 2. Cause: Low battery electrolyte level.\nStep 2. Check battery connection. Corrective action: If loose or corroded, notify next higher maintenance level. Cause: Loose or corroded battery connection."
+      ]
+    },
+    {
+      "id": "M07",
+      "label": "M07",
+      "route": "question",
+      "status": "answered",
+      "failures": [],
+      "scores": {
+        "checks": true,
+        "manual_wp": false,
+        "tools": true
+      },
+      "hypotheses": [],
+      "plans": [],
+      "tool_calls": [
+        {
+          "name": "search_manual",
+          "args": {
+            "query": "drain water from fuel filter",
+            "k": 1
+          }
+        }
+      ],
+      "llm_calls": 3,
+      "elapsed_s": 3.88,
+      "wall_s": 3.9,
+      "work_order_id": null,
+      "question": "How do I drain water out of the fuel filter/water separator?",
+      "answer": "The manual does not provide specific steps for draining water out of the fuel filter/water separator. However, based on the theory of operation, the fuel filter/water separator is part of the fuel system where water and small impurities are removed from the fuel. To drain water from it, you would typically need to refer to a more detailed maintenance section or diagram in the operator's manual (TM 9-6115-642-10). The relevant section is found on page 32 of the manual. For precise instructions, please consult the maintenance section of the operator's manual.",
+      "contexts": [
+        "WP 0003 p. 32 (Theory of operation): WP 0003 — Theory of operation\nFUEL SYSTEM\nFigure 2. Fuel System.\nThe Fuel System (Figure 2), consists of piping, fuel tank. fuel filter, electrically driven transfer pump, fuel filter/water separator, four injection pumps and four injectors, one for each cylinder. Fuel is drawn from the fuel tank\nby the transfer pump when the MASTER SWITCH is in the PRIME & RUN position. After reaching the transfer\npump, fuel passes through a fuel filter/water separator where water and small impurities are removed. The fuel\nthen goes to the injection pumps where it is pressurized and pushed into the injectors. Through the injectors fuel\nenters the diesel engine combustion chamber, where it is mixed with air and ignited. The fuel that is not used is\nreturned to the fuel tank via an excess fuel return line.\nThe Auxiliary Fuel System consists of an external fuel supply, piping, fuel filter, a 24 VDC auxiliary fuel pump and\na fuel level float switch. When the MASTER SWITCH is set on PRIME & RUN AUX FUEL it actuates the auxiliary fuel pump and transfers fuel from the external fuel supply to the generator fuel tank. The fuel level float switch\nshuts off the auxiliary fuel pump when the generator fuel tank is full and reactivates the pump as the level drops.\nThe FUEL LEVEL indicator indicates fuel level of generator fuel tank from (E) empty to (F) full in quarter tank\nincrements.\nENGINE COOLING SYSTEM\nFigure 3. Engine Cooling System.\nThe Engine Cooling System (Figure 3) consists of a radiator, hoses, thermostat, water pump, a belt driven fan,\nand cooling jackets. The water pump forces coolant through passages (cooling jackets) in the engine block and\ncylinder head where the coolant absorbs heat from the engine. When the engine reaches normal operating temperature, the thermostat opens and the heated coolant flows through the upper radiator hose assembly into the\nradiator. The cooling fan circulates air through the radiator where the coolant temperature is reduced.\nA coolant high temperature switch provides automatic shut down in the event that coolant temperature exceeds\n225 ±5 °F (107 ±3 °C) . The COOLANT TEMP indicator indicates the engine coolant temperature, from 120 °F to\n240 °F (48 °C to 115 ° C)."
+      ]
+    },
+    {
+      "id": "M12",
+      "label": "M12",
+      "route": "question",
+      "status": "answered",
+      "failures": [],
+      "scores": {
+        "checks": true,
+        "manual_wp": false,
+        "tools": false
+      },
+      "hypotheses": [],
+      "plans": [],
+      "tool_calls": [],
+      "llm_calls": 2,
+      "elapsed_s": 1.78,
+      "wall_s": 1.8,
+      "work_order_id": null,
+      "question": "What NSN do I use to order distilled water for the batteries?",
+      "answer": "The tools provided do not contain information about NSNs for ordering distilled water for batteries. The available tools are for querying incidents, asset statistics, and searching the operator's manual, but none directly address supply chain or parts inventory information. Therefore, I cannot determine the NSN from the given tools.",
+      "contexts": []
+    }
+  ],
+  "faithfulness": {
+    "judge": "qwen3.8:27b",
+    "n": 19,
+    "not_judged": 0,
+    "mean": 0.843,
+    "scores": [
+      {
+        "label": "D1",
+        "score": 0.6
+      },
+      {
+        "label": "D2",
+        "score": 1.0
+      },
+      {
+        "label": "D3",
+        "score": 1.0
+      },
+      {
+        "label": "D4",
+        "score": 1.0
+      },
+      {
+        "label": "S8",
+        "score": 1.0
+      },
+      {
+        "label": "E01",
+        "score": 1.0
+      },
+      {
+        "label": "E02",
+        "score": 1.0
+      },
+      {
+        "label": "E03",
+        "score": 0.8
+      },
+      {
+        "label": "E04",
+        "score": 1.0
+      },
+      {
+        "label": "E05",
+        "score": 1.0
+      },
+      {
+        "label": "E06",
+        "score": 0.692
+      },
+      {
+        "label": "E07",
+        "score": 1.0
+      },
+      {
+        "label": "E08",
+        "score": 1.0
+      },
+      {
+        "label": "E09",
+        "score": 1.0
+      },
+      {
+        "label": "E10",
+        "score": 0.75
+      },
+      {
+        "label": "Q05",
+        "score": 0.667
+      },
+      {
+        "label": "Q10",
+        "score": 1.0
+      },
+      {
+        "label": "M04",
+        "score": 0.0
+      },
+      {
+        "label": "M07",
+        "score": 0.5
+      }
+    ]
+  }
+}
