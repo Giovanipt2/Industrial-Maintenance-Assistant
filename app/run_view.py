@@ -40,8 +40,10 @@ BACK_EDGES = {
 }
 SPINE_WEIGHT = 10
 # Drawing size in inches with ratio=fill: the same shape as the app's graph box, so the
-# drawing fills the box instead of shrinking to its width.
-GRAPH_SIZE = "8,7.5!"
+# drawing fills the box instead of shrinking to its width. Streamlit's CSS sets one text size
+# in drawing units and ignores the DOT fontsize, so a smaller drawing, enlarged to the same
+# box, shows larger text with the same boxes and layout.
+GRAPH_SIZE = "4.6,4.3!"
 
 
 def describe_event(event: dict, symptom_id: int | None = None) -> str:
@@ -144,9 +146,8 @@ def graph_dot(edges: list[tuple[str, str, bool]], visited: list[str], last: str 
         "digraph agent {",
         f'  rankdir=TB; nodesep=0.35; ranksep=0.3; splines=true; size="{GRAPH_SIZE}"; ratio=fill;',
         f'  node [shape=box, style="rounded,filled", fillcolor=white, color="{NODE_BORDER}", '
-        # fixedsize keeps the boxes as they are: Graphviz measures text wider than the
-        # browser draws it, so a larger font would otherwise widen every box.
-        'fontname="Helvetica", fontsize=28, width=2.3, height=0.5, fixedsize=true, penwidth=1.5];',
+        # fixedsize: the boxes keep their size whatever width Graphviz expects for the text.
+        "width=2.3, height=0.5, fixedsize=true, penwidth=1.5];",
         '  edge [color="#999999", arrowsize=0.6];',
     ]
     for name in nodes:
