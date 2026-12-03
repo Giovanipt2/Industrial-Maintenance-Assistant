@@ -103,7 +103,7 @@ def test_graph_colours_the_visited_and_the_last_node_and_keeps_the_main_path() -
     assert '"intake" -> "handoff_to_expert" [style=dashed];' in dot
     assert '{ rank=same; "create_work_order"; "handoff_to_expert"; }' in dot
     assert '"handoff_to_expert" -> "create_work_order" [style=invis];' in dot
-    assert 'size="4.6,4.3!"; ratio=fill;' in dot
+    assert 'size="8,7.5!"; ratio=fill;' in dot
 
 
 def test_work_order_headings_are_demoted() -> None:

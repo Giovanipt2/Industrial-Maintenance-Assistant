@@ -38,6 +38,13 @@ WORK_ORDER_MARKER = "\n\nWork order "
 # Heights in pixels: the timeline scrolls inside its box, so the graph beside it stays in view.
 TIMELINE_HEIGHT = 600
 GRAPH_HEIGHT = 720
+# Streamlit's CSS gives every text of a Graphviz chart one small size (about 10 px) and
+# ignores the DOT fontsize; this rule, limited to the graph's keyed container, makes the
+# node names readable on a projector while they still fit in their boxes.
+GRAPH_LABEL_PX = 17
+GRAPH_LABEL_CSS = (
+    f"<style>.st-key-agent_graph svg text {{ font-size: {GRAPH_LABEL_PX}px !important; }}</style>"
+)
 
 
 def new_run(message: str | None = None) -> dict:
@@ -250,7 +257,8 @@ def main() -> None:
     timeline, graph = st.columns(2, gap="large")
     with graph:
         st.markdown("**Agent graph** · amber: last node · lilac: visited")
-        graph_box = st.empty()
+        st.html(GRAPH_LABEL_CSS)
+        graph_box = st.container(key="agent_graph").empty()
     with timeline:
         if state.request:
             st.chat_message("user").write(state.request)

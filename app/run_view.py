@@ -40,10 +40,9 @@ BACK_EDGES = {
 }
 SPINE_WEIGHT = 10
 # Drawing size in inches with ratio=fill: the same shape as the app's graph box, so the
-# drawing fills the box instead of shrinking to its width. Streamlit's CSS sets one text size
-# in drawing units and ignores the DOT fontsize, so a smaller drawing, enlarged to the same
-# box, shows larger text with the same boxes and layout.
-GRAPH_SIZE = "4.6,4.3!"
+# drawing fills the box instead of shrinking to its width. The text size is not set here:
+# Streamlit's CSS overrides the DOT fontsize (see GRAPH_LABEL_CSS in streamlit_app.py).
+GRAPH_SIZE = "8,7.5!"
 
 
 def describe_event(event: dict, symptom_id: int | None = None) -> str:
