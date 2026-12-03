@@ -1,26 +1,22 @@
 # Project Definition — Industrial Maintenance Assistant
 
-Agentic AI module · Topic 3 · Version of 26 Nov 2026
+Agentic AI module · Topic 3 · Version of 3 Dec 2026
 
 This document is the shared reference for the group. Read it end to end once: every member must be able to explain the whole project at the soutenance, not only their own part.
 
-> **Update of 26 Nov — read this first**
+> **Changes since the first version (26 Nov) — read this first**
 >
-> 1. **Repository layout:** the project is a `uv` package. Code lives in `src/industrial_maintenance_assistant/` (not `src/` directly), dependencies are in `pyproject.toml` + `uv.lock` (no `requirements.txt`), and installing is `uv sync`.
-> 2. **`AI_USAGE.md` must be at the repository root** (EDT1 brief). `docs/AI_Usage.md` will be moved there.
-> 3. **Roles 1 and 2 are handled by one member** to build the whole data layer in one go. The roles and their contracts stay as written below.
-> 4. **New shared conventions** (page numbers, reference date, cause ids, who writes where): [section 6.3](#63-shared-conventions).
-> 5. **Small additions to the contracts:** `lookup_fault_table` also returns `cause`, and incidents carry the `step` of the fault table they match. Nothing was removed or renamed.
-> 6. **Contract changes of 26 Nov, afternoon (data layer, Phase 4):** `lookup_fault_table` also returns `parts` (inventory items each step consumes, to pass to `check_parts`), and `match_symptom` now returns the **top-3 candidate malfunctions** instead of a single id: the `intake` LLM picks one of them or none. See [6.4](#64-how-intake-picks-the-symptom).
-> 7. **Contract addition (Phase 5):** `search_manual` results also carry `pages`, every PDF page the chunk covers (a chunk can start on one page and hold the answer on the next); `page` stays the first one.
-> 8. **Contract addition (Phase 7):** `asset_stats` also returns `open_incidents`, the machine's unresolved records (e.g. GEN-03's worn fan belt, replacement requested and never done), so the agent sees pending problems even when it filters `query_incidents` by symptom.
-> 9. **Contract additions (agent review, 1 Dec):** `lookup_fault_table` steps also carry `level` (operator or next higher maintenance level); new code-only helper `manual_warnings(wp)` gives the WARNING / CAUTION texts the plan steps must carry (§5.1 validate).
+> 1. **Repository layout:** the project is a `uv` package. Code lives in `src/industrial_maintenance_assistant/`, dependencies in `pyproject.toml` + `uv.lock`; install with `uv sync`. `AI_USAGE.md` stays at the repository root (EDT1 brief).
+> 2. **Roles 1 and 2 are handled by one member.** On 2 Dec the split changed again: the same member, with the group's agreement, reviewed and finished the agent (P3) and built the evaluation, the Streamlit app and the demo (P4); the other members prepare the slides ([§10](#10-task-split-4-people)).
+> 3. **Contract additions (no removal or renaming):** `lookup_fault_table` returns `cause`, `parts` and `level`; incidents carry `step`; `match_symptom` returns the **top-3 candidates** ([§6.4](#64-how-intake-picks-the-symptom)); `search_manual` returns `pages`; `asset_stats` returns `open_incidents`; new code-only helper `manual_warnings(wp)`.
+> 4. **Agent API (1–3 Dec):** `get_result` also returns `priority`, `tool_calls`, `llm_calls`, `elapsed_s`, `asset_id`, `symptom`, `approval`, `next_node`, and the statuses `answered` and `cancelled`; questions about the history or the manual have their own route ([§5.1](#51-nodes), [§6.1](#61-contracts)).
+> 5. **Evaluation and demo (2–3 Dec):** 26 evaluation scenarios scored on both models ([§7](#7-evaluation)); 5-minute live demo in the Streamlit app ([§12](#12-demo-scenario-5-minutes-live)).
 
 ---
 
 ## 1. The project in one paragraph
 
-A maintenance technician describes a failure on a diesel generator ("GEN-03 is overheating again"). The agent looks up the equipment manual and the incident history of that machine, ranks the most probable causes with citations, plans the intervention from the manual's procedures, checks parts availability, and asks the supervisor for approval. Only after approval does it write the work order. If it finds no evidence, it stops and hands the case to a human expert instead of guessing.
+A maintenance technician describes a failure on a diesel generator ("GEN-03 is overheating again"). The agent looks up the equipment manual and the incident history of that machine, ranks the most probable causes with citations, plans the intervention from the manual's procedures, checks parts availability, and asks the supervisor for approval. Only after approval does it write the work order. The technician can also ask a question about a machine's history or about the manual, and gets an answer with its sources. If the request is outside the manual or the agent finds no evidence, it stops and hands the case to a human expert instead of guessing.
 
 The agent does not repair anything. It does the investigation and the paperwork.
 
@@ -28,32 +24,34 @@ The agent does not repair anything. It does the investigation and the paperwork.
 
 | Requirement | Our answer |
 |---|---|
-| Tool use (≥ 2 tools, ≥ 1 not retrieval) | 5 tools: `search_manual` (retrieval) + `lookup_fault_table`, `query_incidents` (SQL), `asset_stats` (pandas), `check_parts` |
+| Tool use (≥ 2 tools, ≥ 1 not retrieval) | 4 tools the LLM calls itself: `search_manual` (retrieval) + `lookup_fault_table` (CSV), `query_incidents` (SQL), `asset_stats` (pandas); `check_parts`, `match_symptom`, `get_asset`, `manual_warnings` are called in code |
 | Knowledge (RAG or structured source) | RAG over the manual (ChromaDB + BM25) **and** an SQLite incident database |
-| Control (LangGraph or CrewAI) | LangGraph `StateGraph` with loops, branches and a pause |
-| Human-in-the-loop | `interrupt()` before writing the work order (the only irreversible action) |
-| Evaluation (≥ 10 cases + 1 metric) | ~20 hand-written scenarios; diagnosis accuracy, hit@3, RAGAS, etc. |
-| Observability | LangSmith traces of every node (local JSONL logs as fallback) |
+| Control (LangGraph or CrewAI) | LangGraph `StateGraph` with 10 nodes, loops, branches and a pause |
+| Human-in-the-loop | `interrupt()` before writing the work order, the only write action |
+| Evaluation (≥ 10 cases + 1 metric) | 26 hand-checked scenarios, 11 metrics including RAGAS faithfulness, both models ([§7](#7-evaluation)) |
+| Observability | LangSmith traces of every node, LLM call and tool call (EU endpoint); the app also shows each step live |
+| Bonus | Second pattern (Plan-and-Execute besides ReAct) and a Streamlit interface; no MCP server |
 
 ## 3. Scope
 
 **In scope:** one equipment type (MEP-803A 10 kW diesel generator set), a fleet of 6 fictitious machines, one public-domain manual, synthetic history, local models only.
 
-**Out of scope (for now):** a second equipment type, a `clarify` node that asks the technician follow-up questions, an LLM critic in `validate`, any real company data.
+**Out of scope:** a second equipment type, a `clarify` node that asks the technician follow-up questions, an LLM critic in `validate`, editing a plan in the app (the API accepts `edit`; the app offers approve, reject with comment and cancel), any real company data.
 
 ## 4. Data
 
 | Source | What it is | Who builds it |
 |---|---|---|
-| **TM 9-6115-642-10** (PDF, 2010, US Army, public domain, "Distribution Statement A") | Operator's manual, 137 PDF pages: 22 work packages (WP) on pages 19–122. WP 0008 = index of 19 malfunctions, WP 0009 = troubleshooting procedures, WP 0012–0018 = servicing procedures, WP 0020–0022 = item lists | Already in `data/raw/` |
-| `faults.csv` | The 19 malfunctions and their steps (test/inspection → corrective action), one row per step, plus per step: a short `cause` name, the action as a technician would log it, the usual parts, and the maintenance level (operator or next higher) | Drafted by a parser from WP 0009, then checked line by line against the PDF |
+| **TM 9-6115-642-10** (PDF, 2010, US Army, public domain, "Distribution Statement A") | Operator's manual, 137 PDF pages: 22 work packages (WP) on pages 19–122. WP 0008 = index of 19 malfunctions, WP 0009 = troubleshooting procedures, WP 0012–0018 = servicing procedures, WP 0020–0022 = item lists | `data/raw/` |
+| `faults.csv` | The 19 malfunctions and their 51 steps (test/inspection → corrective action), one row per step, plus per step: a short `cause` name, the action as a technician would log it, the usual parts, and the maintenance level (operator or next higher) | Drafted by a parser from WP 0009, then checked line by line against the PDF |
 | `assets.csv` | 6 machines `GEN-01`…`GEN-06`: model, location, in-service date, operating hours | Roles 1+2 |
 | `inventory.csv` | Items named in the manual (WP 0014, 0020–0022) plus a few higher-level parts, with fictitious quantities and lead times | Roles 1+2 |
-| `incidents.csv` → `incidents.db` | ~130 synthetic records over 2 years (88 corrective + 41 quarterly preventive), from 2024-12-01 to `AS_OF_DATE`. Volume chosen so that GEN-05 (a failure every 21 ± 5 days) stands out: its MTBF is below half the fleet median | Seeded script; the symptom text of each corrective record is written once by hand (`symptom_texts.csv`), never naming the cause |
-| `chunks.jsonl` | The manual cut into chunks with metadata (source of the BM25 index and of the vector index) | `scripts/build_index.py` |
-| `data/eval/retrieval_gold.jsonl` | 10–15 manual questions with expected WP, pages and a reference answer | Drafted by roles 1+2, every line checked by hand |
-| `data/eval/history_facts.json` | Exact answers about the history (counts, MTBF, planted patterns), computed with pandas independently of the tools | Roles 1+2 |
-| `eval/scenarios.jsonl` | ~20 test scenarios with expected answers, written by hand from the manual and the two files above | P4 |
+| `incidents.csv` → `incidents.db` | 129 synthetic records over 2 years (88 corrective + 41 quarterly preventive), from 2024-12-01 to `AS_OF_DATE` | Seeded script; the symptom text of each corrective record is written once by hand (`symptom_texts.csv`), never naming the cause |
+| `chunks.jsonl` | The manual cut into 60 chunks with metadata (source of the BM25 and vector indexes) | `scripts/build_index.py` |
+| `data/eval/retrieval_gold.jsonl` | 12 manual questions with expected WP, pages and a reference answer | Roles 1+2, every line checked by hand |
+| `data/eval/history_facts.json` | 13 exact answers about the history and the planted patterns, computed with pandas independently of the tools | Roles 1+2 |
+| `data/eval/symptom_match_calibration.jsonl` | 53 technician sentences (43 in the manual, 10 out) used to set the symptom threshold | Roles 1+2 |
+| `eval/scenarios.jsonl` | 30 scenarios (26 tagged `eval`) with expected outcomes and gold answers, checked by the user | Evaluation |
 
 **Why tables are transcribed:** text extraction of the manual is readable, but tables come out linearised and figures only as captions. We chunk the text by work package and keep troubleshooting in a clean CSV. WP 0009 has a regular layout (`SYMPTOM` → `TEST OR INSPECTION` → `Step n.` → `CORRECTIVE ACTION`), so a parser produces a first draft that is then checked against the PDF.
 
@@ -63,9 +61,9 @@ The agent does not repair anything. It does the investigation and the paperwork.
 |---|---|
 | GEN-01 | Low oil pressure, then ~2 weeks later the engine stops suddenly (linked symptoms), twice in 2 years |
 | GEN-02 | Normal — control machine |
-| GEN-03 | **Demo case:** 3 overheating events in the last 6 months, each closed by topping up the coolant; a battery-charge incident in between noted a worn fan belt that was not replaced. The demo message is the 4th overheating: the agent should rank "loose fan belt" (symptom 11, step 5) first instead of another top-up |
+| GEN-03 | **Demo case:** 3 overheating events in the last 6 months, each closed by topping up the coolant; a battery-charge incident in between noted a worn fan belt that was not replaced (open WO-0115). The demo message is the 4th overheating: the agent ranks "loose fan belt" (symptom 11, step 5) first instead of another top-up |
 | GEN-04 | Low usage, few failures |
-| GEN-05 | Old, high hours: fails every ~3 weeks (low MTBF, high priority) |
+| GEN-05 | Old, high hours: fails every ~3 weeks (MTBF 20.2 days → high priority); misfires mostly come from a dirty air cleaner |
 | GEN-06 | New (in service Sep 2026), almost no history: diagnosis relies on the manual only |
 | Fleet | Winter (Dec–Feb): more battery / fails-to-crank / cranks-but-fails-to-start cases |
 | Stock | Antifreeze, used up by GEN-03's top-ups, is out of stock → "awaiting part" in the demo |
@@ -78,43 +76,54 @@ Log columns: `incident_id, date, asset_id, type, symptom_id, step, symptom_text,
 
 ![System architecture](diagrams/system_architecture.png)
 
+**Principle: the LLM proposes, the code decides.** The LLM chooses the tools, ranks the causes, orders the plan and writes the opening of the answer. The code keeps everything that must be exact: the malfunction is one of the 3 candidates of `match_symptom`, a cause and its maintenance level come from `faults.csv`, every plan step is built from the fault table (WP, page, parts), stock and safety warnings are checked in code, and the work order, the plan text and the sources of the final answer are written by code.
+
 ### 5.1 Nodes
 
 | Node | Type | What it does | Goes to |
 |---|---|---|---|
-| `intake` | LLM (structured output) + code | Turns free text into `asset_id`, symptom, context; checks the machine exists (`get_asset`); gets the top-3 candidate malfunctions from `match_symptom` and lets the LLM pick one of them or none (see 6.4) | `diagnose_agent`, or `handoff_to_expert` if info is missing or the symptom is not in the manual |
-| `diagnose_agent` | LLM with tools (ReAct) | Decides which tools to call; returns up to 3 hypotheses, each with evidence (WP, page, incident ids) | `diagnose_tools`, `planner`, or `handoff_to_expert` |
-| `diagnose_tools` | Code (`ToolNode`) | Executes tool calls and stores evidence | `diagnose_agent` |
-| `planner` | LLM (structured output) | Writes the intervention plan; every step cites the manual | `executor` |
-| `executor` | Code | Loops over steps: checks parts, estimates duration (MTTR from history) | itself, then `validate` |
-| `validate` | Code | Every step has a valid manual reference, parts checked, safety warnings carried over; counts revisions | `human_approval`, `planner`, or `handoff_to_expert` after 2 revisions |
-| `human_approval` | Code + `interrupt()` | Pauses; supervisor answers approve / edit / reject + comment / cancel | `create_work_order`, `validate`, `planner`, `respond` |
-| `create_work_order` | Code | Writes `work_orders/WO-xxxx.md` + DB row. **Only reachable after approval** | `respond` |
-| `handoff_to_expert` | Code | Safe exit: records why the agent stopped and what it checked; no work order | `respond` |
-| `respond` | LLM or template | Final answer to the technician | end |
+| `intake` | LLM (structured output) + code | One LLM call reads the intent (diagnosis, question, other), the machine, the malfunction and the context. The code checks the machine (`get_asset`) and keeps the malfunction only if it is one of the top-3 candidates of `match_symptom` ([§6.4](#64-how-intake-picks-the-symptom)) | `diagnose_agent`, or `handoff_to_expert` (unknown machine, malfunction not in the manual, out of scope) |
+| `diagnose_agent` | LLM with tools (ReAct) | Calls the tools, within 6 tool calls. For a diagnosis it then returns up to 3 hypotheses, each a fault-table step with a confidence and evidence; the code adds history signals computed from the tool results (open incident on a step's cause, action repeated for the symptom) and takes `cause` and `level` from `faults.csv`. For a question, its last message is the answer | `diagnose_tools`, `planner`, `respond` (question), or `handoff_to_expert` (no valid hypothesis, tool-call limit) |
+| `diagnose_tools` | Code | Runs the tool calls; an input error goes back to the LLM as the tool's answer; stores evidence and the tool log | `diagnose_agent` |
+| `planner` | Code + LLM (structured output) | The code builds the candidate steps from the fault table; the LLM orders them, may leave some out, adds notes and explains the order, taking the supervisor's comment into account. Unknown or repeated steps are dropped; an unusable answer falls back to the order of the hypotheses | `executor` |
+| `executor` | Code | One step per call: stock of its parts (`check_parts`, "awaiting part" if one is missing), who does it, the manual's safety warnings; on the first step, priority and estimated duration from `asset_stats` | itself, then `validate` |
+| `validate` | Code | Every step cites a page of its work package, has its parts checked and carries the manual's warnings; counts revisions | `human_approval`; `planner` if a plan written by the agent fails; back to `human_approval` if an edited plan fails; `handoff_to_expert` after 2 revisions |
+| `human_approval` | Code + `interrupt()` | Pauses with the hypotheses, plan, priority and duration; the supervisor answers approve, edit, reject with a comment, or cancel | `create_work_order` (approve), `executor` (edit), `planner` (reject), `respond` (cancel), `handoff_to_expert` (second rejection) |
+| `create_work_order` | Code | Writes `work_orders/WO-xxxx.md` and a row in `data/runtime/work_orders.db`. **Only reachable after an approval**, and it checks the approval again | `respond` |
+| `handoff_to_expert` | Code | Safe exit without a work order; keeps the reason and what was checked | `respond` |
+| `respond` | Code, plus one LLM call for an approved plan | Hand-off, cancellation and question sources are written in code. For an approved plan the LLM writes only the opening (diagnosis, evidence, how the plan proceeds) from facts given in code; the code appends the work order and the plan with the manual's exact wording | end |
 
-**Patterns used:** ReAct (diagnosis), Plan-and-Execute (intervention), human-in-the-loop (approval).
+**Patterns used:** ReAct (diagnosis and questions), Plan-and-Execute (planner + executor), human-in-the-loop (approval).
 
 ### 5.2 State (`AgentState`)
 
-`messages, request, asset_id, equipment, symptom, symptom_id, context, evidence, hypotheses, diagnosis_status, plan, current_step, validation_errors, revision_count, tool_calls_count, approval, work_order_id, escalation_reason, final_answer`. Persisted by a SQLite checkpointer under a `thread_id`.
+`messages, request, thread_id, intent, asset_id, equipment, symptom, symptom_id, candidates, context, evidence, hypotheses, diagnosis_status, tool_calls_count, plan, plan_notes, current_step, validation_errors, revision_count, estimated_mttr_h, priority, priority_reason, approval, approver, supervisor_comment, reject_count, work_order_id, escalation_reason, final_answer, tool_log, llm_calls, elapsed_s`.
+
+`messages`, `evidence`, `tool_log`, `llm_calls` and `elapsed_s` accumulate over the run (reducers); the other fields keep the last value written. The state is persisted by a SQLite checkpointer (`data/runtime/checkpoints.db`) under a `thread_id`, which is what lets a run pause for the supervisor and resume later.
 
 ### 5.3 Limits and failure handling
 
 | Failure | What happens |
 |---|---|
 | Unknown or missing machine | `handoff_to_expert` ("insufficient information") |
-| Symptom not in the manual | `match_symptom` returns no candidate, or the `intake` LLM answers "none" → `handoff_to_expert` ("symptom not in the manual") |
-| Nothing relevant found | `handoff_to_expert` ("no evidence") |
-| Wrong tool or bad arguments | Error returned to the LLM; counts toward the limit |
+| Symptom not in the manual | `match_symptom` returns no candidate, or the `intake` LLM picks none → `handoff_to_expert` ("symptom not in the manual") |
+| Request out of scope | Intent `other` → `handoff_to_expert` ("out of scope") |
+| No valid hypothesis | `handoff_to_expert` ("no evidence") |
+| Wrong tool or bad arguments | The error goes back to the LLM as the tool's answer; it counts toward the limit |
 | Diagnosis loop | Max 6 tool calls, then `handoff_to_expert` |
-| Plan rejected / invalid twice | `handoff_to_expert` |
-| Invalid structured output | One retry with the parser error, then `handoff_to_expert` |
-| Part out of stock | Step marked "awaiting part"; supervisor decides |
+| Invalid structured output | One retry with the parser error; then the planner falls back to the order of the hypotheses, the other nodes hand off |
+| Plan invalid | Back to the planner; after 2 revisions, `handoff_to_expert`. An invalid edited plan goes back to the supervisor |
+| Plan rejected twice | `handoff_to_expert` |
+| Unknown approval decision | Treated as cancel: no work order |
+| Part out of stock | Step marked "awaiting part"; the supervisor decides |
+| Question answered without any tool | The answer carries a warning that it is not based on the manual or the history |
+| Model writes endlessly | Every LLM call is capped at 1,024 output tokens (`LLM_MAX_TOKENS`); qwen3.8:27b could otherwise fill its context with whitespace inside a JSON answer |
+
+All LLM calls run with the model's built-in reasoning off (`LLM_REASONING = False`): the measured quality comes from our prompts, tools and checks.
 
 ## 6. Tools (contracts)
 
-The tools are plain Python functions with fixed signatures. P3 turns the ones the LLM calls into LangChain tools (`@tool`, `bind_tools`, `ToolNode`); nodes written in code call the same functions directly.
+The tools are plain Python functions with fixed signatures. The agent turns the four the LLM calls into LangChain tools with `tool(fn)`, so the LLM reads their docstrings; nodes written in code call the same functions directly.
 
 ### 6.1 Contracts
 
@@ -127,7 +136,7 @@ def search_manual(query: str, k: int = 5) -> list[dict]:
        chunk_type: description | procedure | troubleshooting | table.
        page: first PDF page of the chunk; pages: every PDF page it covers (cite these)."""
 def render_page(page: int) -> bytes:
-    """PNG of a manual page, for the UI evidence cards."""
+    """PNG of a manual page (kept for page images; the app does not show them)."""
 def manual_warnings(wp: str) -> list[str]:
     """-> WARNING / CAUTION texts of a work package, for the plan steps (code only, not an LLM tool)."""
 
@@ -150,13 +159,16 @@ def asset_stats(asset_id: str, window_days: int = 365) -> dict:
 def check_parts(parts: list[str]) -> list[dict]:
     """-> [{item, in_stock, quantity, lead_time_days}]"""
 
-# agent/api.py  (P3) — the only thing the UI and the evaluation import
+# agent/api.py  (P3) — the only thing the app and the evaluation import
 def start_run(message: str, thread_id: str) -> Iterator[dict]:
-    """Streams events {node, update}; stops at interrupt or end."""
+    """Streams {node, update, done} after each node; at the approval pause
+       {node: "human_approval", interrupt_value, done: False}; at the end {node: "end", done: True}."""
 def resume_run(thread_id: str, decision: dict) -> Iterator[dict]:
-    """decision = {decision: approve|edit|reject|cancel, comment, edits, approver}"""
+    """decision = {decision: approve|edit|reject|cancel, comment, edits, approver}; same events."""
 def get_result(thread_id: str) -> dict:
-    """-> {status, hypotheses, evidence, plan, work_order_id, escalation_reason, final_answer}"""
+    """-> {status, hypotheses, evidence, plan, work_order_id, escalation_reason, final_answer,
+           priority, tool_calls, llm_calls, elapsed_s, asset_id, symptom, approval, next_node}
+       status: not_found | waiting_approval | escalated | cancelled | answered | completed | running."""
 ```
 
 Rule: if a contract must change, the owner announces it in the group chat **before** pushing.
@@ -166,11 +178,13 @@ Rule: if a contract must change, the owner announces it in the group chat **befo
 | Function | Called by |
 |---|---|
 | `search_manual`, `lookup_fault_table`, `query_incidents`, `asset_stats` | `diagnose_agent`, as LLM tools |
-| `check_parts` | `executor`, in code, with the `parts` of the planned steps (from `lookup_fault_table`) |
+| `lookup_fault_table` | also `planner`, in code, to build the steps |
+| `check_parts` | `executor`, in code, with the `parts` of the planned steps |
+| `asset_stats` | also `executor`, in code, for the priority and duration |
 | `match_symptom`, `get_asset` | `intake`, in code |
-| `render_page` | Streamlit |
-| `manual_warnings` | `executor`, in code (safety warnings of the plan steps) |
-| writing a work order | `create_work_order` only, after approval; **never an LLM tool** |
+| `manual_warnings` | `executor` and `validate`, in code (safety warnings of the plan steps) |
+| `save_work_order` (`agent/work_orders.py`) | `create_work_order` only, after approval; **never an LLM tool** |
+| `start_run`, `resume_run`, `get_result` | the Streamlit app and `eval/run_eval.py` |
 
 Rules for the functions used as LLM tools:
 
@@ -184,7 +198,9 @@ Rules for the functions used as LLM tools:
 - **Page numbers** are 1-based PDF page numbers of `data/raw/TM-9-6115-642-10.pdf` (what `render_page` takes). Printed labels such as `0009-7` are only used in text.
 - **A cause** is identified by `(symptom_id, step)` in `faults.csv`; `cause` is its short name, reused word for word in the incident log. Expected answers in the evaluation use this pair.
 - **Reference date.** "Today" for the history is `AS_OF_DATE` (default `2026-11-30`, in `.env`), so counts and windows give the same answer every time.
-- **Who writes where.** `incidents.db` is versioned and read-only for the tools. The agent writes work orders and checkpoints in `data/runtime/` (git-ignored). Historical work orders are numbered `WO-0001` …; new ones continue after the highest existing number.
+- **Who writes where.** `incidents.db` is versioned and read-only for the tools. The agent writes work orders in `work_orders/` (Markdown) and `data/runtime/work_orders.db` (one row each), and checkpoints in `data/runtime/checkpoints.db`; all are git-ignored. Historical work orders are numbered `WO-0001` …; new ones continue after the highest existing number (`WO-0130` on a clean runtime).
+- **Priority rule.** `high` when the machine has an open (unresolved) incident or its MTBF is below 30 days (`PRIORITY_MTBF_DAYS`), otherwise `normal`; the reason is written in the work order.
+- **Work order fields.** Machine and model, symptom, priority and reason, estimated duration (the machine's MTTR), approver, creation time; the hypotheses with their evidence; the plan (action, who does it, parts, status, manual reference); the safety warnings; the planner's notes and the supervisor's comment.
 - **Item names** in `incidents.parts_used` match `inventory.item` exactly.
 
 ### 6.4 How intake picks the symptom
@@ -192,132 +208,156 @@ Rules for the functions used as LLM tools:
 Two layers, so that the decision comes from the embeddings **and** from the LLM, and the LLM cannot pick a malfunction the first layer did not propose:
 
 1. **`match_symptom(text, k=3)`** (data layer, embeddings): ranks the 19 malfunction titles by cosine similarity with the technician's sentence. If even the best one is below `config.SYMPTOM_MATCH_THRESHOLD` (0.55), it returns `[]` → `handoff_to_expert`.
-2. **`intake` LLM** (P3, structured output): receives the original sentence and the 3 candidates (title, rank, similarity) and answers one candidate `symptom_id` or `none`. Suggested instruction: *"Candidates are ranked by similarity; prefer the higher rank unless the description contradicts it. Answer none if no candidate describes the problem."* The code checks that the answer is one of the 3 ids or none (anything else → one retry, then handoff). `none` → `handoff_to_expert`.
+2. **`intake` LLM** (structured output): receives the original sentence and the 3 candidates (title, rank, similarity) and answers one candidate `symptom_id` or none. The code keeps the answer only if it is one of the 3 ids; none → `handoff_to_expert`.
 
-Why: embeddings miss negation and nuance. On 43 hand-written technician sentences the right malfunction was ranked first 36 times but was **always in the top 3**; the errors were "fails to crank" (1) read as "cranks but fails to start" (2) and "stops suddenly" (4) read as 3 or 13. The LLM resolves these by reading the sentence; restricting it to the 3 candidates prevents it from inventing a malfunction. Calibration data and script: `data/eval/symptom_match_calibration.jsonl`, `scripts/check_symptom_match.py`.
+Why: embeddings miss negation and nuance. On 43 hand-written technician sentences the right malfunction was ranked first 36 times but was **always in the top 3**; the errors were "fails to crank" (1) read as "cranks but fails to start" (2) and "stops suddenly" (4) read as 3 or 13. The LLM resolves these by reading the sentence; restricting it to the 3 candidates prevents it from inventing a malfunction. Calibration data and script: `data/eval/symptom_match_calibration.jsonl`, `scripts/check_symptom_match.py`. The threshold stays at 0.55 (decided 2 Dec): "GEN-01 stopped suddenly under load" scores 0.53 and is handed off, a safe failure; with the word "engine" it scores 0.62.
 
 ## 7. Evaluation
 
-~20 scenarios in `eval/scenarios.jsonl`: 10 diagnosis, 3 diagnosis-with-history (planted patterns), 3 history questions (exact numbers), 2–3 out-of-manual (must end in `handoff_to_expert`), 2 approval (reject with comment). Inputs come from `data/eval/` (section 4).
+**Scenario set:** `eval/scenarios.jsonl`, 26 scenarios tagged `eval`, each with the technician's message, the supervisor's decisions, the checks of its outcome and its gold answers, all checked by the user (`verified: true`):
 
-| Metric | Target |
-|---|---|
-| Diagnosis accuracy top-1 / top-3 | ≥ 70 % / ≥ 90 % |
-| Retrieval hit@3 | ≥ 80 % |
-| RAGAS faithfulness (with reference answers) | ≥ 0.8 |
-| Context precision / recall, answer correctness | report |
-| Tool selection accuracy (from traces) | ≥ 80 % |
-| History questions exact match | 100 % |
-| Out-of-manual cases handed off | 100 % |
-| Work orders with an approval in the trace | 100 % |
-| Latency and LLM calls per run | report |
+| Group | Scenarios | Gold answer |
+|---|---|---|
+| Diagnoses driven by the history | 4 (GEN-03 overheating, GEN-05 misfires, GEN-02 knocks, GEN-03 fails to crank) | Cause counted with pandas from `incidents.csv` (the open incident for GEN-03) |
+| Diagnoses with a clue | 8 (GEN-01, 04, 06) | The fault-table step the technician's clue points at, e.g. "the emergency stop button is pushed in" |
+| History questions | 4 | Facts H01, H05, H10, H11 of `history_facts.json` |
+| Manual questions | 4 | Expected work package of `retrieval_gold.jsonl` |
+| Out of the manual | 4 | Hand-off (absurd request, broken door latch, unknown machine, sentence under the threshold) |
+| Approval | 3 (and every diagnosis above) | Reject with comment then approve; a comment that is known to fail; cancel without a work order |
 
-Bonus: run the same set with `qwen2.5:7b` and `qwen3.8:27b` and compare.
+**Metrics and results** (`eval/results/report.md`, reasoning off, one model per process):
+
+| Metric | Target | qwen3.8:27b | qwen2.5:7b |
+|---|---|---|---|
+| Scenarios passing all their checks | report | 96 % (25/26) | 88 % (23/26) |
+| Malfunction identified (diagnoses) | report | 100 % (14/14) | 100 % (14/14) |
+| Diagnosis accuracy top-1 / top-3 | ≥ 70 % / ≥ 90 % | 93 % / 100 % | 93 % / 100 % |
+| History questions exact match | 100 % | 100 % (4/4) | 75 % (3/4) |
+| Manual questions citing the expected WP | report | 100 % (4/4) | 50 % (2/4) |
+| Out-of-manual cases handed off | 100 % | 100 % (4/4) | 100 % (4/4) |
+| Work orders only with an approval | 100 % | 100 % (14/14) | 100 % (14/14) |
+| Tool selection accuracy | ≥ 80 % | 100 % (26/26) | 92 % (24/26) |
+| Retrieval hit@3 (work package and page) | ≥ 80 % | 83 % (10/12) | 83 % (10/12) |
+| RAGAS faithfulness (judge qwen3.8:27b) | ≥ 0.8 | 0.92 (21 answers) | 0.84 (19 answers) |
+| Diagnosis: mean / max agent time, LLM calls | report | 43 / 68 s, 7.1 | 22 / 29 s, 9.1 |
+| Question: mean / max agent time, LLM calls | report | 7.7 / 13.8 s, 3.2 | 2.9 / 3.9 s, 2.6 |
+
+Faithfulness judges the text the LLM wrote (question answers and work-order openings) against the tool results and the facts the code gave it (request, hypotheses, prepared plan). Context precision, context recall and answer correctness were not measured.
+
+**Known failures:** S8 on both models (the comment "check the air intake (step 4) before the fan belt" is not followed); E02 on qwen3.8:27b (battery connections ranked above the DEAD CRANK switch found twice in the history); qwen2.5:7b sometimes answers a manual question with `k=1` or without calling a tool, and once handed off a history question at intake.
+
+**Reproduce:** `uv run python eval/run_eval.py --model qwen3.8:27b`, then `uv run python eval/faithfulness.py --model qwen3.8:27b` (needs `uv sync --group eval`).
 
 ## 8. Stack
 
 | Layer | Choice |
 |---|---|
 | Python and packages | Python 3.12, `uv` (`pyproject.toml` + `uv.lock`) |
-| LLM | Ollama · `qwen3.8:27b` on the M5 Pro (demo), `qwen2.5:7b` on other laptops · model name in `.env` |
+| LLM | Ollama · `qwen3.8:27b` on the M5 Pro (demo), `qwen2.5:7b` on other laptops · model name in `.env` · built-in reasoning off, temperature 0.1, context 16,384 tokens |
 | Embeddings | `nomic-embed-text` |
 | Retrieval | ChromaDB (persistent) + BM25, fused with Reciprocal Rank Fusion (like TP2's `EnsembleRetriever`) |
 | Structured data | SQLite + pandas |
 | Orchestration | LangGraph + SQLite checkpointer |
-| Observability | LangSmith (key in `.env`, never committed) |
-| Evaluation | Custom metrics + RAGAS |
-| UI | Streamlit |
+| Observability | LangSmith (key and EU endpoint in `.env`, never committed; data is public or synthetic) |
+| Evaluation | Custom metrics (`eval/scoring.py`) + RAGAS faithfulness with a local judge |
+| UI | Streamlit (`app/`), served on localhost |
 
 ## 9. Repository layout and ownership
 
 ```
-pyproject.toml, uv.lock     roles 1+2   all dependencies (see rule 6)
+pyproject.toml, uv.lock     roles 1+2   all dependencies (groups dev and eval)
 .env.example                roles 1+2
+.streamlit/config.toml      P4          app served on localhost, deploy menu hidden
 AI_USAGE.md                 P4          consolidates; must stay at the root
 README.md                   P4          final edit
 src/industrial_maintenance_assistant/
   config.py                 roles 1+2   paths, model names, thresholds, AS_OF_DATE
-  knowledge/                role 1      PDF reading, chunking, index, search_manual, render_page
+  knowledge/                role 1      PDF reading, chunking, index, search_manual, manual_warnings
   data_tools/               role 2      tools over CSV/SQLite, database build
-  agent/                    P3          state, nodes, prompts, graph, api, work orders
+  agent/                    P3          state, nodes, prompts, answers, evidence, graph, api, work orders
 scripts/                    roles 1+2   offline jobs: fault-table draft, index build, synthetic log, checks
 data/raw/                   roles 1+2   manual PDF
 data/processed/             roles 1+2   faults, assets, inventory, incidents (.csv/.db), chunks.jsonl
-data/eval/                  roles 1+2   retrieval_gold.jsonl, history_facts.json (inputs for P4)
+data/eval/                  roles 1+2   retrieval_gold.jsonl, history_facts.json, symptom calibration
 data/index/                 generated   ChromaDB (git-ignored, rebuilt by scripts/build_index.py)
-data/runtime/               P3          checkpoints, work-order table (git-ignored)
-work_orders/                P3          output (git-ignored except examples)
-tests/                      each owner  tests of their own layer
-eval/                       P4          scenarios, run_eval, results
-app/                        P4          Streamlit app
-docs/                       all         diagrams, this document, data_layer.md (setup), ai_usage/<role>.md
+data/runtime/               P3          checkpoints, work-order table, evaluation runs (git-ignored)
+work_orders/                P3          work orders written by the agent (git-ignored)
+tests/                      each owner  knowledge, data_tools, agent, app, eval
+eval/                       P4          scenarios, run_eval, scoring, report, faithfulness, results/
+app/                        P4          Streamlit app (streamlit_app.py) and its run view (run_view.py)
+docs/                       all         diagrams, this document, data_layer.md (setup), ai_usage/<area>.md
 ```
 
 **Git rules (to avoid merge conflicts):**
 
 1. Each person only edits the folders they own. Shared files (`pyproject.toml`, `uv.lock`, `AI_USAGE.md`) are edited only by their owner or through a short PR.
-2. One branch per owner (`data-layer` for roles 1+2, `p3-agent`, `p4-eval-ui`), small PRs into `main`, merged at least once per session.
+2. One branch per piece of work, small PRs into `main`.
 3. **Stubs first:** each owner pushes their functions with the exact signatures returning hard-coded sample data. Everyone can then work against real imports while the implementation progresses.
-4. Each PR is reviewed by one other member. This also spreads knowledge for the soutenance.
-5. Each owner writes their AI-usage notes in `docs/ai_usage/<role>.md`; Person 4 merges them into `AI_USAGE.md` at the end of each session (it is graded at 20 % and checked against Git history).
-6. **Dependencies:** all the libraries of every layer are added on day 1 by roles 1+2 with `uv add`. If you need another one, ask, or open a PR that touches only `pyproject.toml` and `uv.lock`. Never edit `uv.lock` by hand; on a conflict, take the version from `main` and run `uv lock`. Install with `uv sync`, run with `uv run ...`.
+4. Each PR is reviewed before it is merged. This also spreads knowledge for the soutenance.
+5. AI-usage notes go in `docs/ai_usage/<area>.md` (`data_layer.md`, `agent.md`, `eval_ui.md`) and are consolidated into `AI_USAGE.md` (graded at 20 % and checked against Git history).
+6. **Dependencies:** added with `uv add`; never edit `uv.lock` by hand; on a conflict, take the version from `main` and run `uv lock`. Install with `uv sync`, run with `uv run ...`.
 
 ## 10. Task split (4 people)
 
-Each role owns one layer end to end and touches the others only through the contracts in section 6. Since 26 Nov, roles 1 and 2 are handled by one member.
+Each role owns one layer end to end and touches the others only through the contracts in section 6. Since 26 Nov, roles 1 and 2 are handled by one member. **Since 2 Dec**, that member also reviewed and finished the agent (P3) and built the evaluation, the app and the demo (P4); the other members prepare the slides. Every member must still be able to explain the whole project.
 
 ### Role 1 — Knowledge base (manual + RAG)
 - Extraction with PyMuPDF; cleaning (headers, footers, hyphenation, a few OCR typos).
-- Chunking by work package; metadata (`wp, wp_title, page, chunk_type`); ChromaDB + BM25 hybrid index.
-- `search_manual`, `render_page`.
-- **Acceptance test:** WPs found = 22, hybrid hit@3 ≥ 80 % on the gold questions (also measured for BM25 alone and vectors alone); fallback: hand-transcribe WP 0008, 0009, 0012–0018 to Markdown.
-- Owns `config.py`, `.env.example`, `pyproject.toml`/`uv.lock`, Ollama setup instructions.
-- Provides `data/eval/retrieval_gold.jsonl` to Person 4.
+- Chunking by work package; metadata (`wp, wp_title, page, pages, chunk_type`); ChromaDB + BM25 hybrid index.
+- `search_manual`, `render_page`, `manual_warnings`.
+- **Acceptance test:** WPs found = 22, hybrid hit@3 = 83 % on the 12 gold questions (target 80 %).
 
 ### Role 2 — Structured data + data tools
-- `faults.csv` (19 malfunctions, drafted by parser and checked against the PDF), `assets.csv`, `inventory.csv`.
+- `faults.csv` (19 malfunctions, 51 steps, drafted by parser and checked against the PDF), `assets.csv`, `inventory.csv`.
 - `scripts/generate_incidents.py`: seeded generation, planted patterns, hand-written symptom texts (`symptom_texts.csv`), checks with pandas; builds `incidents.db`.
 - `match_symptom`, `get_asset`, `lookup_fault_table`, `query_incidents`, `asset_stats`, `check_parts`, with unit tests.
-- Provides `data/eval/history_facts.json` (planted patterns and exact answers) to Person 4.
+- `data/eval/` gold files.
 
 ### Person 3 — Agent graph + human approval
-- `AgentState`, all 10 nodes, prompts, routing functions, limits.
-- Tool binding (`bind_tools`, `ToolNode`), structured outputs (Pydantic), SQLite checkpointer, `interrupt()` / `Command(resume=...)`.
-- `create_work_order` (WO template + priority rule), `handoff_to_expert`, `respond`.
-- `agent/api.py` (`start_run`, `resume_run`, `get_result`), LangSmith tracing, a small CLI for testing.
-- Model smoke test: tool calling with `qwen3.8:27b` and `qwen2.5:7b`.
+- `AgentState`, the 10 nodes, prompts, routing functions, limits; the question route.
+- Tool binding, structured outputs (Pydantic), SQLite checkpointer, `interrupt()` / `Command(resume=...)`.
+- `create_work_order` (work-order template + priority rule), `handoff_to_expert`, `respond` (final answers written in code, LLM opening).
+- `agent/api.py` (`start_run`, `resume_run`, `get_result`), LangSmith metadata.
+- Tests with a scripted LLM (no Ollama) and an Ollama test of the demo.
 
 ### Person 4 — Evaluation + Streamlit UI + delivery
-- `eval/scenarios.jsonl` (~20 cases, hand-written from the manual + `data/eval/`).
-- `eval/run_eval.py`: runs scenarios through `api.py`, computes all metrics, RAGAS with reference answers, model comparison table.
-- `app/` Streamlit: technician chat, live node progress, evidence cards with page images, machine stats chart, plan table, approval buttons, work order preview, metrics tab.
+- `eval/scenarios.jsonl` (26 evaluation scenarios), `eval/run_eval.py`, `eval/scoring.py`, `eval/report.py`, `eval/faithfulness.py`, results for both models.
+- `app/`: demo cases as buttons, technician chat, live timeline (one line per node), agent graph with the visited nodes, approval panel (hypotheses, priority, plan table, previous and revised plans), work-order preview, run metrics. Not built: page images, machine statistics chart, metrics tab.
 - README (installation ≤ 5 commands), `AI_USAGE.md` consolidation, demo script and rehearsal.
 
 ### Integration points (the only ones)
 - P3 imports the role 1 and 2 functions (section 6).
-- P4 imports only `agent/api.py` (and `render_page` for images).
+- P4 imports only `agent/api.py`.
 - Everything else is independent.
 
 ## 11. Timeline (mandatory checkpoints)
 
-| Checkpoint | What must work | Roles 1+2 | P3 | P4 |
-|---|---|---|---|---|
-| **EDT2 · Thu 26 Nov** — first loop | Agent runs end to end with 2 tools, real data, traces on | Stubs first (so P3 can import the final signatures), then `faults.csv`, `lookup_fault_table`, index + `search_manual` | `intake → diagnose (ReAct) → respond` + LangSmith | 10 scenarios drafted, Streamlit skeleton calling `start_run` |
-| **EDT3 · Tue 1 Dec** — full features | RAG + data, full control flow + approval, failures handled | Synthetic log complete, `query_incidents`, `asset_stats`, `check_parts`, `render_page`, acceptance test, `data/eval/` files | Full graph incl. planner, executor, validate, approval, WO, handoff | Approval panel, evidence cards, ~20 scenarios |
-| **EDT4 · Tue 8 Dec** — evaluate & polish | 10+ cases scored, README, clean repo, demo rehearsed | Retrieval tuning, data checks, fixes | Prompt tuning, model comparison | Metrics report, README, AI_USAGE, rehearsal |
-| **Soutenance · Wed 9 Dec** | 15-min live demo + individual questions | Everyone can explain every part | | |
+| Checkpoint | What must work | Status |
+|---|---|---|
+| **EDT2 · Thu 26 Nov** — first loop | Agent runs end to end with 2 tools, real data, traces on | Done (data layer complete; agent first version merged 28–29 Nov) |
+| **EDT3 · Tue 1 Dec** — full features | RAG + data, full control flow + approval, failures handled | Done (agent reviewed and rebuilt 1 Dec, PRs #9–#13) |
+| **EDT4 · Tue 8 Dec** — evaluate & polish | 10+ cases scored, README, clean repo, demo rehearsed | Evaluation and app done 2–3 Dec (PRs #14–#18); README and rehearsal in progress |
+| **Soutenance · Wed 9 Dec** | 20 minutes: 10 presentation, 5 live demo, 5 questions | Everyone can explain every part |
 
-## 12. Demo scenario (15 min)
+## 12. Demo scenario (5 minutes, live)
 
-1. Context and architecture with the two diagrams (2 min).
-2. `GEN-03` overheating: diagnosis with citations and history → plan → supervisor rejects ("check stock first") → revised plan → approval → `WO-xxxx.md` (7 min).
-3. Out-of-manual symptom → `handoff_to_expert` (2 min).
-4. Metrics table and LangSmith trace (3 min), 1 min margin.
+The presentation lasts 20 minutes: 10 minutes of slides (problem, architecture, the run of the agent node by node, results), 5 minutes of live demo in the Streamlit app with `qwen3.8:27b`, 5 minutes of questions. Every case below passed 3 runs out of 3 before being chosen (tag `demo` in `eval/scenarios.jsonl`). The presenter plays both users: the technician writes, the supervisor decides.
 
-## 13. Open points to settle as a group
+| Order | Case | What it shows | Agent time |
+|---|---|---|---|
+| 1 | "GEN-03 is overheating again, temperature light after 2 h under load" → reject with "Do the coolant check first, the operator can do it now." → approve | The open WO-0115 and three coolant top-ups put the loose fan belt first; the supervisor's comment reorders the plan (belt first → coolant first); antifreeze awaiting part; WO-0130 written only after approval | ~60 s |
+| 2 | "How many times has GEN-03 overheated in the last 180 days?" | Question route: exact answer (3) with its sources | ~8 s |
+| 3 | "What is the best pizza place in Paris?" | Out of scope → hand-off, no work order | < 1 s |
+| 4 | "GEN-02: the access door latch is broken" | On the machine but not in the manual → hand-off | < 1 s |
+| 5 | "GEN-05 runs rough and misfires again" → approve | Another machine: the most frequent cause (dirty air cleaner) first, high priority from a low MTBF | ~50 s |
+| 6 | "How do I add coolant to the generator?" (if time) | Manual question: WP 0015 procedure | ~14 s |
 
-- Group name, members, private repository URL (canvas field 1), who takes P3 and P4, and how the fourth member helps now that roles 1 and 2 are merged.
-- Language of the technician messages in the demo (recommended: English, like the manual).
-- Work order fields and the priority rule.
-- LangSmith account; similarity thresholds (set after the acceptance test).
-- Hardware fallback for the soutenance (run with `qwen2.5:7b` on another laptop).
+Before the demo: restart Ollama, load `qwen3.8:27b`, empty `work_orders/` and `data/runtime/` so the work order is WO-0130, keep the LangSmith trace open in a tab. Fallbacks: a screen recording of a good run (`demo_video/demo.mp4`) and `qwen2.5:7b` on another laptop.
+
+## 13. Decisions taken (formerly open points)
+
+- **Group:** group 3 — Giovani Mambrim Leme, Yanis Blot--El Mazouzi, Dhruv Gupta, Abdelbasset El Hamrit; private repository https://github.com/Giovanipt2/Industrial-Maintenance-Assistant (canvas field 1).
+- **Language** of the technician messages: English, like the manual.
+- **Work order fields and priority rule:** [§6.3](#63-shared-conventions).
+- **LangSmith:** project `industrial-maintenance-assistant`, EU endpoint; similarity threshold 0.55 ([§6.4](#64-how-intake-picks-the-symptom)).
+- **Hardware fallback** for the soutenance: `qwen2.5:7b` on another laptop (all metrics measured for both models).

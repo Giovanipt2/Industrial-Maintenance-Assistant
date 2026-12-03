@@ -33,26 +33,45 @@ uv run python scripts/generate_incidents.py      # incidents.csv + .db, 19 check
 uv run python scripts/export_history_facts.py    # eval/history_facts.json (computed from the CSV)
 uv run python scripts/check_retrieval.py         # acceptance test: hybrid hit@3 83 % (target 80 %)
 uv run python scripts/check_symptom_match.py     # match_symptom: top-1 36/43, top-3 43/43
-uv run pytest                                    # 103 tests (Ollama/index tests skip if missing)
+uv run pytest                                    # 192 tests (Ollama/index tests skip if missing)
 ```
 
-## Using the functions in the agent (Person 3)
+## How the agent uses the functions
+
+`agent/tools.py` turns four contract functions into LLM tools with `tool(fn)`, so the LLM reads their docstrings; `diagnose_tools` (in `agent/nodes.py`) runs the calls and sends an input error (`ValueError`) back to the LLM as the tool's answer.
 
 ```python
 from langchain_core.tools import tool
-from langgraph.prebuilt import ToolNode
 from industrial_maintenance_assistant.knowledge.search import search_manual
 from industrial_maintenance_assistant.data_tools.tools import (
-    asset_stats, check_parts, get_asset, lookup_fault_table, match_symptom, query_incidents)
+    asset_stats, lookup_fault_table, query_incidents)
 
 DIAGNOSE_TOOLS = [tool(f) for f in (search_manual, lookup_fault_table, query_incidents, asset_stats)]
-diagnose_llm = llm.bind_tools(DIAGNOSE_TOOLS)                       # docstring = tool description
-diagnose_tools = ToolNode(DIAGNOSE_TOOLS, handle_tool_errors=True)  # ValueError goes back to the LLM
 ```
 
 - **intake:** `get_asset(text)` (accepts "gen3", "generator 3", "third generator"); `match_symptom(text)` → top-3 candidates or `[]` (→ handoff); the LLM picks one of the 3 ids or none.
 - **diagnose_agent:** `asset_stats` shows `open_incidents` (GEN-03's worn fan belt); cite `pages` from `search_manual`.
-- **executor:** `check_parts(step["parts"])` with the `parts` of `lookup_fault_table` steps.
+- **planner:** `lookup_fault_table(symptom_id)` gives the candidate steps (WP, page, parts, level).
+- **executor:** `check_parts(step["parts"])`, `manual_warnings(wp)`, and `asset_stats` for the priority and duration.
+
+## Using the agent (app, evaluation, scripts)
+
+Everything outside the agent goes through `agent/api.py`:
+
+```python
+from industrial_maintenance_assistant.agent import api
+
+for event in api.start_run("GEN-03 is overheating again", "demo-1"):
+    print(event["node"])                      # one event per node, live
+pause = event["interrupt_value"]              # last event: the approval pause
+print(pause["plan"], pause["priority"])
+
+for event in api.resume_run("demo-1", {"decision": "approve", "approver": "M. Dupont"}):
+    pass
+result = api.get_result("demo-1")             # status, hypotheses, plan, work_order_id, final_answer...
+```
+
+`decision` is one of `approve`, `edit` (with `edits`, a full plan), `reject` (with a `comment`) or `cancel`. `get_result(...)["status"]` is `waiting_approval`, `completed`, `answered`, `escalated`, `cancelled`, `running` or `not_found`. A question ("How many times has GEN-03 overheated in the last 180 days?") ends without a pause, with status `answered`.
 
 Contract additions since the first version: `cause` and `parts` in fault steps, `step` in incidents, top-3 candidates in `match_symptom`, `pages` in search results, `open_incidents` in `asset_stats`.
 
