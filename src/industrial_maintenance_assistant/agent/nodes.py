@@ -1,4 +1,4 @@
-"""The 10 nodes of the agent graph (Project_Definition §5.1).
+"""The 10 nodes of the agent graph (docs/PROJECT_DEFINITION.md §5.1).
 
 LLM nodes: intake, diagnose_agent, planner and respond. Code nodes: diagnose_tools,
 executor, validate, human_approval, create_work_order and handoff_to_expert. Every

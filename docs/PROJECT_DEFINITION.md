@@ -265,11 +265,11 @@ Faithfulness judges the text the LLM wrote (question answers and work-order open
 ## 9. Repository layout and ownership
 
 ```
+README.md                   P4          the face of the repository
+AI_USAGE.md                 P4          AI usage declaration, with the full phase log
 pyproject.toml, uv.lock     roles 1+2   all dependencies (groups dev and eval)
 .env.example                roles 1+2
 .streamlit/config.toml      P4          app served on localhost, deploy menu hidden
-AI_USAGE.md                 P4          consolidates; must stay at the root
-README.md                   P4          final edit
 src/industrial_maintenance_assistant/
   config.py                 roles 1+2   paths, model names, thresholds, AS_OF_DATE
   knowledge/                role 1      PDF reading, chunking, index, search_manual, manual_warnings
@@ -285,7 +285,8 @@ work_orders/                P3          work orders written by the agent (git-ig
 tests/                      each owner  knowledge, data_tools, agent, app, eval
 eval/                       P4          scenarios, run_eval, scoring, report, faithfulness, results/
 app/                        P4          Streamlit app (streamlit_app.py) and its run view (run_view.py)
-docs/                       all         diagrams, this document, data_layer.md (setup), ai_usage/<area>.md
+docs/PROJECT_DEFINITION.md  all         this document
+docs/diagrams/              all         agent graph and system architecture
 ```
 
 **Git rules (to avoid merge conflicts):**
@@ -294,7 +295,7 @@ docs/                       all         diagrams, this document, data_layer.md (
 2. One branch per piece of work, small PRs into `main`.
 3. **Stubs first:** each owner pushes their functions with the exact signatures returning hard-coded sample data. Everyone can then work against real imports while the implementation progresses.
 4. Each PR is reviewed before it is merged. This also spreads knowledge for the soutenance.
-5. AI-usage notes go in `docs/ai_usage/<area>.md` (`data_layer.md`, `agent.md`, `eval_ui.md`) and are consolidated into `AI_USAGE.md` (graded at 20 % and checked against Git history).
+5. AI-usage notes were written in `docs/ai_usage/<area>.md` after every phase and are now consolidated in `AI_USAGE.md` (graded at 20 % and checked against Git history).
 6. **Dependencies:** added with `uv add`; never edit `uv.lock` by hand; on a conflict, take the version from `main` and run `uv lock`. Install with `uv sync`, run with `uv run ...`.
 
 ## 10. Task split (4 people)

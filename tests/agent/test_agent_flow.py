@@ -1,6 +1,6 @@
 """End-to-end runs of the compiled graph through the public API, with a scripted LLM.
 
-They follow the routes of Project_Definition §5.1: diagnosis with reject then approve,
+They follow the routes of docs/PROJECT_DEFINITION.md §5.1: diagnosis with reject then approve,
 an invalid edit sent back to the supervisor, a question answered, a hand-off at intake.
 """
 

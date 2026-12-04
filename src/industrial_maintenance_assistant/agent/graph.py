@@ -1,7 +1,7 @@
 """LangGraph StateGraph of the agent: the 10 nodes, the routing functions and the checkpointer.
 
 Fixed edges link nodes that always follow each other; conditional edges call a router
-that reads the state (Project_Definition §5.1).
+that reads the state (docs/PROJECT_DEFINITION.md §5.1).
 """
 
 import functools
