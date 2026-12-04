@@ -4,7 +4,7 @@ An LLM agent that helps a maintenance technician diagnose a failure on a diesel 
 
 *Agentic AI module, IMT Mines Alès · Group 3 · Catalogue topic 3 (Industrial maintenance assistant)*
 
-**▶ Demo video:** [demo/demo.mov](demo/demo.mov), a recording of the main demo run: GEN-03 overheating, diagnosis, supervisor rejection with a comment, revised plan, approval, work order.
+**▶ [Demo](https://youtu.be/GQ6lSZmAP54)**
 
 ## Table of contents
 
@@ -303,7 +303,6 @@ print(api.get_result("demo-1")["final_answer"])
 │   └── agent/                   state, nodes, prompts, graph, api, final answers, evidence, work orders
 ├── tests/                       knowledge, data_tools, agent (scripted LLM), app (AppTest), eval
 ├── work_orders/                 work orders written by the agent (git-ignored)
-├── demo_video/                  recording of the demo
 ├── AI_USAGE.md                  AI usage declaration
 └── pyproject.toml, uv.lock      dependencies (groups dev and eval)
 ```

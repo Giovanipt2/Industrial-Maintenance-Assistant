@@ -352,7 +352,7 @@ The presentation lasts 20 minutes: 10 minutes of slides (problem, architecture, 
 | 5 | "GEN-05 runs rough and misfires again" → approve | Another machine: the most frequent cause (dirty air cleaner) first, high priority from a low MTBF | ~50 s |
 | 6 | "How do I add coolant to the generator?" (if time) | Manual question: WP 0015 procedure | ~14 s |
 
-Before the demo: restart Ollama, load `qwen3.8:27b`, empty `work_orders/` and `data/runtime/` so the work order is WO-0130, keep the LangSmith trace open in a tab. Fallbacks: a screen recording of a good run (`demo_video/demo.mp4`) and `qwen2.5:7b` on another laptop.
+Before the demo: restart Ollama, load `qwen3.8:27b`, empty `work_orders/` and `data/runtime/` so the work order is WO-0130, keep the LangSmith trace open in a tab. Fallbacks: a screen recording of a good run ([YouTube, unlisted](https://youtu.be/GQ6lSZmAP54)) and `qwen2.5:7b` on another laptop.
 
 ## 13. Decisions taken (formerly open points)
 
