@@ -2,7 +2,7 @@
 
 Priority rule, numbering, Markdown document and one row per work order in a runtime
 table. The incident log stays read-only: new work orders go to work_orders/ and
-data/runtime/work_orders.db (PROJECT_DEFINITION.md §6.3).
+data/runtime/work_orders.db (docs/PROJECT_DEFINITION.md §6.3).
 """
 
 import json

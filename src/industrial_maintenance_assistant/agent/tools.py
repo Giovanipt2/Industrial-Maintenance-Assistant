@@ -2,7 +2,7 @@
 
 The functions' own docstrings are the tool descriptions the LLM reads (when to use the
 tool, arguments, returned keys). check_parts, match_symptom, get_asset and
-manual_warnings are called in code by the nodes, never by the LLM (PROJECT_DEFINITION.md §6.2).
+manual_warnings are called in code by the nodes, never by the LLM (docs/PROJECT_DEFINITION.md §6.2).
 """
 
 import json

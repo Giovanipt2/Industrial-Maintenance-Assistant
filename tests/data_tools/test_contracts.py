@@ -1,6 +1,6 @@
 """Contract tests: exact keys, basic types and JSON safety of the data-layer functions.
 
-The expected keys are written here from PROJECT_DEFINITION.md §6.1, not imported
+The expected keys are written here from docs/PROJECT_DEFINITION.md §6.1, not imported
 from the TypedDicts, so that a silent contract change fails. These tests must keep
 passing when the stubs are replaced by the real implementations.
 """

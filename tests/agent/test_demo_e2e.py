@@ -1,4 +1,4 @@
-"""The demo scenario (PROJECT_DEFINITION.md §12) end to end with the real chat model.
+"""The demo scenario (docs/PROJECT_DEFINITION.md §12) end to end with the real chat model.
 
 It needs Ollama, the search index and the model of config.LLM_MODEL. It checks the
 structure of the run (route, ranking, plan, stock, work order), not the model's wording.

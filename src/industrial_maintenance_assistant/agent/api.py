@@ -2,7 +2,7 @@
 
 start_run and resume_run stream the graph node by node and stop at the supervisor's
 approval (interrupt) or at the end; get_result reads the final state of a thread
-(PROJECT_DEFINITION.md §6.1).
+(docs/PROJECT_DEFINITION.md §6.1).
 """
 
 from collections.abc import Iterator
