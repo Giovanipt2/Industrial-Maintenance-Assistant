@@ -4,24 +4,31 @@ An LLM agent that helps a maintenance technician diagnose a failure on a diesel 
 
 *Agentic AI module, IMT Mines Alès · Group 3 · Catalogue topic 3 (Industrial maintenance assistant)*
 
-**▶ Demo video:** [demo_video/demo.mp4](demo_video/demo.mp4), a recording of the main demo run: GEN-03 overheating, diagnosis, supervisor rejection with a comment, revised plan, approval, work order.
+**▶ Demo video:** [demo/demo.mov](demo/demo.mov), a recording of the main demo run: GEN-03 overheating, diagnosis, supervisor rejection with a comment, revised plan, approval, work order.
 
 ## Table of contents
 
-1. [The problem](#1-the-problem)
-2. [What the assistant does](#2-what-the-assistant-does)
-3. [Course requirements](#3-course-requirements)
-4. [How the agent works](#4-how-the-agent-works)
-5. [Data](#5-data)
-6. [Stack](#6-stack)
-7. [Evaluation and results](#7-evaluation-and-results)
-8. [Observability](#8-observability)
-9. [Installation](#9-installation)
-10. [Usage](#10-usage)
-11. [Repository structure](#11-repository-structure)
-12. [Limitations and future work](#12-limitations-and-future-work)
-13. [AI usage](#13-ai-usage)
-14. [Appendix: EDT1 project canvas](#appendix-edt1-project-canvas)
+- [Industrial Maintenance Assistant](#industrial-maintenance-assistant)
+  - [Table of contents](#table-of-contents)
+  - [1. The problem](#1-the-problem)
+  - [2. What the assistant does](#2-what-the-assistant-does)
+  - [3. Course requirements](#3-course-requirements)
+  - [4. How the agent works](#4-how-the-agent-works)
+    - [4.1 Agent graph](#41-agent-graph)
+    - [4.2 System architecture](#42-system-architecture)
+    - [4.3 The architecture questions of the brief](#43-the-architecture-questions-of-the-brief)
+    - [4.4 Nodes](#44-nodes)
+    - [4.5 Tools](#45-tools)
+  - [5. Data](#5-data)
+  - [6. Stack](#6-stack)
+  - [7. Evaluation and results](#7-evaluation-and-results)
+  - [8. Observability](#8-observability)
+  - [9. Installation](#9-installation)
+  - [10. Usage](#10-usage)
+  - [11. Repository structure](#11-repository-structure)
+  - [12. Limitations and future work](#12-limitations-and-future-work)
+  - [13. AI usage](#13-ai-usage)
+  - [Appendix: EDT1 project canvas](#appendix-edt1-project-canvas)
 
 More detail: [docs/Project_Definition.md](docs/Project_Definition.md) (design reference: nodes, contracts, conventions) and [docs/data_layer.md](docs/data_layer.md) (data files, rebuild commands, API usage).
 
