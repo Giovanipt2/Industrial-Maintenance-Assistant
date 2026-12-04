@@ -1,4 +1,4 @@
-"""Contract functions of the structured data layer (docs/Project_Definition.md §6.1).
+"""Contract functions of the structured data layer (PROJECT_DEFINITION.md §6.1).
 
 lookup_fault_table, query_incidents and asset_stats are LLM tools of diagnose_agent;
 check_parts is called by the executor node; match_symptom and get_asset by intake.

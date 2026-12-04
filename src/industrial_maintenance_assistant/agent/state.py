@@ -1,6 +1,6 @@
 """Shared state of the agent graph (AgentState), persisted by the SQLite checkpointer.
 
-Every node reads this state and returns a partial update. See Project_Definition §5.2.
+Every node reads this state and returns a partial update. See PROJECT_DEFINITION.md §5.2.
 """
 
 import operator

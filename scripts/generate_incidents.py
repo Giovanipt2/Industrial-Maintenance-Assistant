@@ -1,7 +1,7 @@
 """Generate the synthetic incident log of the fleet (incidents.csv) and build incidents.db.
 
 Seeded: the same seed gives the same records. The planted patterns of
-docs/Project_Definition.md §4 are inserted by rule. The symptom_text of each corrective
+PROJECT_DEFINITION.md §4 are inserted by rule. The symptom_text of each corrective
 record is hand-written once in symptom_texts.csv (technician language, never the cause).
 The log is validated before it is written: the script exits with 1 if a check fails.
 """
