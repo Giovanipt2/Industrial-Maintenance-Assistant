@@ -26,7 +26,7 @@ Sections marked **[Name]** are written by each member for their own work.
 | **Claude app** (claude.ai chat), with the Canva integration | Claude Opus 5.5 | Giovani | Ideation and refinement of the project with the ideas of the group: the project definition, the `CLAUDE.md` rules and the work-plan prompt of the data layer; the two diagrams, drawn in Canva and later updated from a prompt prepared with Claude Code |
 | **Streamlit's `developing-with-streamlit` agent skill** | Shipped with Streamlit 1.67 | Giovani (through Claude Code) | Guidance for the app fixes: `st.table`, live text input, scrolling containers, testing the running app |
 | **[Abdelbasset El Hamrit — to be filled]** | | Abdelbasset | |
-| **[Yanis Blot--El Mazouzi — to be filled]** | | Yanis | |
+| **Claude Code** | Claude Opus 5.5 | Yanis | A PowerPoint file with the layout of the presentation and its graph figures, imported into Canva, to save time on the formatting of the slides |
 | **[Dhruv Gupta — to be filled]** | | Dhruv | |
 
 Local models also appear *inside* the system, not as development tools: `qwen3.8:27b` and `qwen2.5:7b` run the agent through Ollama, `nomic-embed-text` makes the embeddings, and `qwen3.8:27b` is the judge of the RAGAS faithfulness metric. Once, `qwen3.8:27b` was tried as a writing aid for the synthetic symptom texts; that use was rejected ([§4](#4-kept-changed-or-rejected)).
@@ -48,7 +48,7 @@ Local models also appear *inside* the system, not as development tools: `qwen3.8
 
 **Writing.** Reports and explanations came from Claude Code during the work, and they were reviewed by the group members. The README, the project definition, the data-layer guide and this declaration were drafted by Claude Code from the logs and the EDT1 brief, then reviewed and corrected by Giovani. **[Other members — writing, to be filled]**
 
-**Slides.** **[Abdelbasset, Yanis, Dhruv — tools and approach for the presentation, to be filled]**
+**Slides.** Yanis first defined the content and the sections of the slides, and checked that the whole project was well covered by them. Only then, in order to save time on the formatting of the slides, Yanis used Claude Code (Claude Opus 5.5) to produce a PowerPoint file with that structure and the graph figures, imported into Canva: the AI handled the form, not the content. **[Abdelbasset, Dhruv — tools and approach for the presentation, to be filled]**
 
 ## 3. Key prompts
 
@@ -119,7 +119,7 @@ The Git history has two authors for Giovani ("Giovani" and "Giovani Mambrim Leme
 
 **Abdelbasset El Hamrit.** **[To be written by Abdelbasset: one paragraph, consistent with the Git history — e.g. the EDT1 canvas in the README (23 Nov), the first version of the agent and its fixes (26 Nov–1 Dec), and the tools used.]**
 
-**Yanis Blot--El Mazouzi.** **[To be written by Yanis: one paragraph — e.g. design discussions, the presentation, and the tools used.]**
+**Yanis Blot--El Mazouzi.** For the presentation, I first defined the content and the sections of the slides myself, and took time to check that the whole project was well covered by my slide sections. Only then, in order to save time on the formatting of the slides, I used Claude Code to produce a PowerPoint file with that structure and the graph figures, which I imported into Canva: the AI handled the form, not the content.
 
 **Dhruv Gupta.** **[To be written by Dhruv: one paragraph — e.g. design discussions, the presentation, and the tools used.]**
 
