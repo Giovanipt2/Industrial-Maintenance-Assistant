@@ -27,7 +27,7 @@ Sections marked **[Name]** are written by each member for their own work.
 | **Streamlit's `developing-with-streamlit` agent skill** | Shipped with Streamlit 1.67 | Giovani (through Claude Code) | Guidance for the app fixes: `st.table`, live text input, scrolling containers, testing the running app |
 | **[Abdelbasset El Hamrit — to be filled]** | | Abdelbasset | |
 | **Claude Code** | Claude Opus 5.5 | Yanis | A PowerPoint file with the layout of the presentation and its graph figures, imported into Canva, to save time on the formatting of the slides |
-| **[Dhruv Gupta — to be filled]** | | Dhruv | |
+| **Gemini AI (Free Version)** |  Dhruv  | For understanding purpose , for idea validation in taking design decisions and for the structure of,and to get help in creating slides.
 
 Local models also appear *inside* the system, not as development tools: `qwen3.8:27b` and `qwen2.5:7b` run the agent through Ollama, `nomic-embed-text` makes the embeddings, and `qwen3.8:27b` is the judge of the RAGAS faithfulness metric. Once, `qwen3.8:27b` was tried as a writing aid for the synthetic symptom texts; that use was rejected ([§4](#4-kept-changed-or-rejected)).
 
@@ -48,7 +48,15 @@ Local models also appear *inside* the system, not as development tools: `qwen3.8
 
 **Writing.** Reports and explanations came from Claude Code during the work, and they were reviewed by the group members. The README, the project definition, the data-layer guide and this declaration were drafted by Claude Code from the logs and the EDT1 brief, then reviewed and corrected by Giovani. **[Other members — writing, to be filled]**
 
-**Slides.** Yanis first defined the content and the sections of the slides, and checked that the whole project was well covered by them. Only then, in order to save time on the formatting of the slides, Yanis used Claude Code (Claude Opus 5.5) to produce a PowerPoint file with that structure and the graph figures, imported into Canva: the AI handled the form, not the content. **[Abdelbasset, Dhruv — tools and approach for the presentation, to be filled]**
+<<<<<<< HEAD
+**Slides.** Yanis first defined the content and the sections of the slides, and checked that the whole project was well covered by them. Only then, in order to save time on the formatting of the slides, Yanis used Claude Code (Claude Opus 5.5) to produce a PowerPoint file with that structure and the graph figures, imported into Canva: the AI handled the form, not the content.
+
+**Self-understanding SLides, Slides** Dhruv used Gemini AI (free version) to create a basic structure for the Presentation Slides, and different ideations for what all to include in the Slides.
+
+**[Abdelbasset — tools and approach for the presentation, to be filled]**
+=======
+**Self-understanding Slides (7 Dec).** A group member used the Copilot SDK in VS Code to draft an Overleaf Beamer presentation from the project documentation just for self-understanding, diagrams, and evaluation results. The requested direction was an intuitive problem-to-solution story, a staged walkthrough of the agent graph, and a node-by-node GEN-03 example, without organizing the slides around course notebook numbers. 
+>>>>>>> 8f3923e (Document evaluation metrics in AI usage)
 
 ## 3. Key prompts
 
@@ -96,6 +104,7 @@ The prompts were written in Portuguese; they are translated and shortened here. 
 | App layout, graph and tables | **Changed** after Giovani tested the app in the browser (graph size, labels, wrapping tables, reject button, comment cleared after use) | Screenshots, AppTest with the real model, the running app |
 | RAGAS contexts limited to tool results | **Changed** to include the facts the code gives the final answer | Faithful openings scored 0.1–0.5 before; mean 0.61 → 0.92 after |
 | Every scenario and gold answer of the evaluation | **Kept** after Giovani checked each one (`verified: true`) | Tests check every gold answer against the fault table and the history facts |
+| Task-specific evaluation metrics | **Kept as separate measures**, rather than collapsed into one score: retrieval, diagnosis ranking, exact history answers, manual citations, tool choice, hand-offs, approval compliance, and faithfulness measure different behaviours | `eval/scoring.py` and `eval/results/report.md` report each metric with its denominator; tests check diagnosis gold steps against the fault table and history answers against independently computed facts. The results describe this small, synthetic test set, not expected performance on a real fleet |
 
 ## 5. Original contributions
 
@@ -109,6 +118,7 @@ What the group designed or decided, and where it is:
 - **The agent's prompts:** their wording was drafted with Claude Code; their rules came from our decisions and from what the real-model runs showed (the supervisor's comment takes precedence, notes only restate facts, the final answer never adds an action, how to weigh the history) — [`agent/prompts.py`](src/industrial_maintenance_assistant/agent/prompts.py).
 - **Test sets:** the retrieval gold set, the history facts, the 53 calibration sentences and the 26 evaluation scenarios, all checked by Giovani — [`data/eval/`](data/eval/), [`eval/scenarios.jsonl`](eval/scenarios.jsonl).
 - **Analysis of results:** which failures to accept (S6, a safe hand-off), which to explain (E02, a plausible alternative cause), which model runs the demo, and the reading of the faithfulness metric — [`eval/results/report.md`](eval/results/report.md), [README §7 and §12](README.md#7-evaluation-and-results).
+- **Presentation Slides:** Dhruv and Yanis made Presentation Slides, which cover all the important ideas used by our agent , the core-architecture is nicely explained in a sequential manner. It also covers some walkthrough examples to show how our agent will work in different senarios.   
 - **[Other members — original contributions, to be filled]**
 
 ## 6. Individual contributions
@@ -121,7 +131,7 @@ The Git history has two authors for Giovani ("Giovani" and "Giovani Mambrim Leme
 
 **Yanis Blot--El Mazouzi.** For the presentation, I first defined the content and the sections of the slides myself, and took time to check that the whole project was well covered by my slide sections. Only then, in order to save time on the formatting of the slides, I used Claude Code to produce a PowerPoint file with that structure and the graph figures, which I imported into Canva: the AI handled the form, not the content.
 
-**Dhruv Gupta.** **[To be written by Dhruv: one paragraph — e.g. design discussions, the presentation, and the tools used.]**
+**Dhruv Gupta.** First in the start of the project, I thought about various evaluation metrics for our agent, and also worked on the architecture structure of our Agent. Built some slides 'self-understanding-presentation' ,just for helping ourselves for presentation. Apart from this helped in making the presentation, and taking vital design decisions. I have used Gemini AI (free version!!!) time to time, for understanding and cross-validation puposes.  
 
 ---
 
