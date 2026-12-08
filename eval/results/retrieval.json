@@ -1,0 +1,114 @@
+{
+  "judge": "qwen3.8:27b",
+  "k": 3,
+  "context_precision": {
+    "n": 12,
+    "not_judged": 0,
+    "mean": 0.708,
+    "scores": [
+      {
+        "label": "R01",
+        "score": 1.0
+      },
+      {
+        "label": "R02",
+        "score": 1.0
+      },
+      {
+        "label": "R03",
+        "score": 1.0
+      },
+      {
+        "label": "R04",
+        "score": 0.5
+      },
+      {
+        "label": "R05",
+        "score": 1.0
+      },
+      {
+        "label": "R06",
+        "score": 1.0
+      },
+      {
+        "label": "R07",
+        "score": 1.0
+      },
+      {
+        "label": "R08",
+        "score": 0.5
+      },
+      {
+        "label": "R09",
+        "score": 0.5
+      },
+      {
+        "label": "R10",
+        "score": 1.0
+      },
+      {
+        "label": "R11",
+        "score": 0.0
+      },
+      {
+        "label": "R12",
+        "score": 0.0
+      }
+    ]
+  },
+  "context_recall": {
+    "n": 12,
+    "not_judged": 0,
+    "mean": 0.833,
+    "scores": [
+      {
+        "label": "R01",
+        "score": 1.0
+      },
+      {
+        "label": "R02",
+        "score": 1.0
+      },
+      {
+        "label": "R03",
+        "score": 1.0
+      },
+      {
+        "label": "R04",
+        "score": 1.0
+      },
+      {
+        "label": "R05",
+        "score": 1.0
+      },
+      {
+        "label": "R06",
+        "score": 1.0
+      },
+      {
+        "label": "R07",
+        "score": 1.0
+      },
+      {
+        "label": "R08",
+        "score": 1.0
+      },
+      {
+        "label": "R09",
+        "score": 1.0
+      },
+      {
+        "label": "R10",
+        "score": 1.0
+      },
+      {
+        "label": "R11",
+        "score": 0.0
+      },
+      {
+        "label": "R12",
+        "score": 0.0
+      }
+    ]
+  }
+}

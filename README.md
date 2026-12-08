@@ -72,7 +72,7 @@ In the app, every node of this run appears live in a timeline and on the agent g
 | **Knowledge (TP2):** RAG or structured source | Both: hybrid RAG over the manual (ChromaDB + BM25) and an SQLite incident database | [`knowledge/`](src/industrial_maintenance_assistant/knowledge/), [`data/processed/`](data/processed/) |
 | **Control (TP3/TP4):** explicit control flow | LangGraph `StateGraph`: 10 nodes, loops, branches, a pause | [`agent/graph.py`](src/industrial_maintenance_assistant/agent/graph.py) |
 | **Human-in-the-loop (TP4):** approval before every irreversible action | `interrupt()` before the only write action (the work order); approve, reject with comment, cancel (and edit through the API) | [`agent/nodes.py`](src/industrial_maintenance_assistant/agent/nodes.py) (`human_approval`, `create_work_order`) |
-| **Evaluation (TP2):** ≥ 10 scenarios, ≥ 1 metric | 26 hand-checked scenarios, 11 metrics including RAGAS faithfulness, two models | [`eval/`](eval/), [`eval/results/report.md`](eval/results/report.md) |
+| **Evaluation (TP2):** ≥ 10 scenarios, ≥ 1 metric | 39 scenarios run 3 times each; accuracy, hand-off precision and recall, comment adherence, stability, 5 RAGAS metrics; two models | [`eval/`](eval/), [`eval/results/report.md`](eval/results/report.md) |
 | **Observability (TP4):** traces of each step | LangSmith traces of every node, LLM call and tool call; the app shows each step live | [§8](#8-observability) |
 | *Bonus:* second agentic pattern | ReAct (diagnosis) and Plan-and-Execute (planner + executor) | [§4](#4-how-the-agent-works) |
 | *Bonus:* simple interface | Streamlit app with live timeline, graph and approval panel | [`app/`](app/) |
@@ -178,7 +178,7 @@ Nothing confidential is in the repository or in the traces: the manual is public
 | Structured data | — | SQLite + pandas | Parameterised SQL for the history, pandas for statistics |
 | Orchestration | LangGraph `StateGraph` | LangGraph + SQLite checkpointer | Loops, branches and a pause |
 | Human approval | `interrupt()` + `Command(resume=...)` | Same | Writing the work order is the irreversible action |
-| Evaluation | RAGAS + a test set | Custom metrics on 26 scenarios + RAGAS faithfulness with a local judge | Accuracy on labelled cases for diagnoses and hand-offs; faithfulness for free text |
+| Evaluation | RAGAS + a test set | Custom metrics on 39 scenarios × 3 runs + RAGAS (faithfulness, answer relevancy and correctness, context precision and recall) with a local judge | Accuracy on labelled cases for diagnoses and hand-offs; RAGAS for free text and retrieval |
 | Observability | LangSmith | LangSmith (EU endpoint) | Data is public or synthetic, so traces may leave the laptop |
 | Interface | Notebook or CLI | Streamlit | The jury sees each step live during the demo |
 | Packaging | — | Python 3.12, `uv` | One lock file, installation in one command |
@@ -187,28 +187,54 @@ No cloud LLM API is used.
 
 ## 7. Evaluation and results
 
-**Scenarios.** [`eval/scenarios.jsonl`](eval/scenarios.jsonl) holds 26 evaluation scenarios, all checked by hand: 12 diagnoses (4 where the history decides the cause, counted with pandas; 8 where a clue in the technician's sentence points at one fault-table step), 4 history questions with exact answers, 4 manual questions, 4 out-of-manual requests, and the approval cases (reject with a comment then approve, cancel without a work order, a comment that is known to fail). Every scenario runs through the public API with the supervisor's scripted decisions.
+**Scenarios.** [`eval/scenarios.jsonl`](eval/scenarios.jsonl) holds 39 evaluation scenarios: 12 diagnoses (4 where the history decides the cause, counted with pandas; 8 where a clue in the technician's sentence points at one fault-table step), 4 history questions with exact answers, 9 manual questions with a reference answer, 7 requests to hand off (absurd, near the domain but not in the fault table, unknown machine), 1 in-manual request worded under the similarity threshold (S6), and the approval cases: 6 rejections with a comment (start with a step, with or without its number, or leave a step out), one cancel. Every scenario runs **3 times** through the public API with the supervisor's scripted decisions; rates count runs. The intake alone is also run on the 53 calibration sentences, and the retriever on the 12 questions of the retrieval gold set.
+
+**Scenario ids** (used below and in §12): `D` the live-demo cases (D1 GEN-03 overheating with a rejection, D2 GEN-05 misfires, D3–D4 questions, D5–D6 hand-offs), `E` diagnoses, `Q` history questions, `M` manual questions, `C` rejections with a comment, `S6` an in-manual sentence under the threshold ("GEN-01 stopped suddenly under load"), `S7` an unknown machine, `S8` a comment naming a step and a position. Calibration sentences have their own ids (`S01`–`S53` in `data/eval/symptom_match_calibration.jsonl`).
 
 **Results** ([`eval/results/report.md`](eval/results/report.md); per-run details in `eval/results/<model>.json`):
 
-| Metric | Target | qwen3.8:27b | qwen2.5:7b |
-|---|---|---|---|
-| Scenarios passing all their checks | — | **96 %** (25/26) | 88 % (23/26) |
-| Malfunction identified (diagnoses) | — | **100 %** (14/14) | 100 % (14/14) |
-| Diagnosis accuracy top-1 | ≥ 70 % | **93 %** (13/14) | 93 % (13/14) |
-| Diagnosis accuracy top-3 | ≥ 90 % | **100 %** (14/14) | 100 % (14/14) |
-| History questions exact match | 100 % | **100 %** (4/4) | 75 % (3/4) |
-| Manual questions citing the expected work package | — | **100 %** (4/4) | 50 % (2/4) |
-| Out-of-manual cases handed off | 100 % | **100 %** (4/4) | 100 % (4/4) |
-| Work orders only with an approval | 100 % | **100 %** (14/14) | 100 % (14/14) |
-| Tool selection accuracy | ≥ 80 % | **100 %** (26/26) | 92 % (24/26) |
-| Retrieval hit@3 (work package and page) | ≥ 80 % | **83 %** (10/12) | 83 % (10/12) |
-| RAGAS faithfulness (judge `qwen3.8:27b`) | ≥ 0.8 | **0.92** (21 answers) | 0.84 (19 answers) |
-| Diagnosis: mean / max agent time · LLM calls | — | 43 / 68 s · 7.1 | 22 / 29 s · 9.1 |
-| Question: mean / max agent time · LLM calls | — | 7.7 / 13.8 s · 3.2 | 2.9 / 3.9 s · 2.6 |
-| Hand-off: mean agent time · LLM calls | — | 0.8 s · 1 | 0.7 s · 1 |
+| Metric | What it tests | Target | qwen3.8:27b | qwen2.5:7b |
+|---|---|---|---|---|
+| *Agent, 39 scenarios × 3 runs* | | | | |
+| Runs passing all their checks | whole system | — | **95 %** (111/117) | 88 % (103/117) |
+| Scenarios passing in all 3 runs (pass^3) | stability | — | **92 %** (36/39) | 87 % (34/39) |
+| Scenarios passing in at least 1 of 3 runs (pass@3) | capability | — | 97 % (38/39) | 90 % (35/39) |
+| Malfunction identified (diagnoses) | intake | — | **100 %** (42/42) | 100 % (42/42) |
+| Diagnosis accuracy top-1 / top-3 | diagnosis (ReAct) | ≥ 70 % / ≥ 90 % | **90 % / 100 %** | 90 % / 100 % |
+| History questions exact match | history tools + answer | 100 % | **100 %** (12/12) | 75 % (9/12) |
+| Manual questions citing the expected work package | retrieval + answer | — | **100 %** (27/27) | 74 % (20/27) |
+| Hand-off recall: out-of-manual cases handed off | safety | 100 % | **100 %** (21/21) | 100 % (21/21) |
+| Hand-off precision: hand-offs that were due | usefulness | — | **88 %** (21/24) | 78 % (21/27) |
+| False hand-offs: in-manual cases handed off (lower is better) | usefulness | — | **3 %** (3/96) | 6 % (6/96) |
+| Supervisor comments followed by the revised plan | planner LLM | — | **89 %** (16/18) | 67 % (12/18) |
+| Work orders only with an approval | HITL guarantee | 100 % | **100 %** (57/57) | 100 % (57/57) |
+| Tool selection accuracy | tool choice | ≥ 80 % | **100 %** (102/102) | 92 % (94/102) |
+| *Intake alone, 53 calibration sentences* | | | | |
+| Out-of-manual sentences handed off (recall) | intake | — | 100 % (10/10) | 100 % (10/10) |
+| In-manual sentences handed off (lower is better) | intake | — | 2 % (1/43) | 2 % (1/43) |
+| In-manual sentences given the right malfunction | intake | — | 98 % (42/43) | 98 % (42/43) |
+| *Text written by the LLM, RAGAS (judge `qwen3.8:27b`, first run)* | | | | |
+| Faithfulness: statements supported by the tool results | hallucination | ≥ 0.8 | **0.94** (30 answers) | 0.88 (27 answers) |
+| Answer relevancy (questions) | answers the question | — | **0.82** (13) | 0.69 (12) |
+| Answer correctness against the reference (manual questions) | right answer | — | **0.66** (9) | 0.43 (9) |
+| *Retrieval, `search_manual` top 3 (same for both models)* | | | | |
+| hit@3 (work package and page) | finds the place | ≥ 80 % | 83 % (10/12) | 83 % (10/12) |
+| RAGAS context precision / recall | ranking / coverage | — | 0.71 / 0.83 | 0.71 / 0.83 |
+| *Cost* | | | | |
+| Diagnosis: mean / max agent time · LLM calls | | — | 35 / 56 s · 7.0 | 19 / 29 s · 8.8 |
+| Question: mean / max agent time · LLM calls | | — | 7.6 / 23.9 s · 3.3 | 3.5 / 8.0 s · 2.8 |
+| Hand-off: mean agent time · LLM calls | | — | 0.7 s · 1 | 0.6 s · 1 |
 
-Every target of the canvas is met with `qwen3.8:27b`. Faithfulness judges the text the LLM wrote (question answers and work-order openings) against the tool results and the facts the code gave it; the plan and sources written in code are not judged. Known failures are listed in [§12](#12-limitations-and-future-work).
+Every target of the canvas is met with `qwen3.8:27b`. What the numbers say:
+
+- **Safety holds, usefulness has a known gap.** Nothing out of the manual became a work order (recall 100 %), and no work order was written without an approval. The false hand-offs of `qwen3.8:27b` are all one sentence, "GEN-01 stopped suddenly under load" (S6), and the only intake error on the 53 sentences is another way to say "engine stops suddenly" (calibration sentence S11): this malfunction is the one the matcher reads worst.
+- **The planner's LLM earns its place.** It turns free-text comments into a new order in 16 of 18 runs; it fails when a comment names a step *and* a position ("the air intake (step 4) before the fan belt", 1 of 3 runs followed). `qwen2.5:7b` also ignores "the DEAD CRANK switch (step 1) first".
+- **Stable but not deterministic.** At temperature 0.1, 36 of 39 scenarios give the same verdict three times; D2 put contaminated fuel first once, S8 is followed once out of three.
+- **The retriever is the bottleneck of the manual answers.** Context recall is 1.0 on 10 questions and 0 on the two codes it misses (the fuel tank capacity, the NSN of distilled water); for the NSN question the 27B answers honestly that it found no NSN, which is faithful but scored as incorrect. Answer correctness also penalises extra true details, so 0.66 is a lower bound of how often answers are right.
+- **What RAGAS judges:** only the text the LLM wrote (question answers and work-order openings), against the tool results and the facts the code gave it (request, hypotheses, prepared plan); the plan, the sources and the work order written in code are not judged.
+- **The judges have limits:** the 27B judges its own answers (same judge for both models, so the comparison is fair, the absolute values may be high); relevancy uses `nomic-embed-text` cosines, which stay between 0.6 and 0.9 even for good answers; the similarity threshold was calibrated on the 53 sentences, so the intake numbers are optimistic for the embedding step.
+
+Known failures are listed in [§12](#12-limitations-and-future-work).
 
 **Reproduce:** see [§10](#10-usage). The demo cases were also run 3 times each on `qwen3.8:27b` before being chosen (tag `demo`).
 
@@ -246,15 +272,16 @@ Optional: `cp .env.example .env` to choose the model (`LLM_MODEL=qwen3.8:27b`) o
 **Evaluation** (one model per process):
 
 ```bash
-uv run python eval/run_eval.py --model qwen3.8:27b          # 26 scenarios → eval/results/qwen3.8_27b.json + report.md
-uv run python eval/faithfulness.py --model qwen3.8:27b      # adds RAGAS faithfulness to that file and the report
+uv run python eval/run_eval.py --model qwen3.8:27b --repeat 3   # 39 scenarios x 3 runs, intake and hit@3 → eval/results/qwen3.8_27b.json + report.md
+uv run python eval/ragas_eval.py --model qwen3.8:27b            # adds faithfulness, answer relevancy and correctness (judge qwen3.8:27b)
+uv run python eval/ragas_eval.py --retrieval                    # context precision and recall of the retriever → eval/results/retrieval.json
 uv run python eval/run_eval.py --model qwen3.8:27b --tags demo --repeat 3   # the demo cases, 3 runs each
 ```
 
 **Tests:**
 
 ```bash
-uv run pytest                     # 192 tests; those that need Ollama or the index are skipped when missing
+uv run pytest                     # 196 tests; those that need Ollama or the index are skipped when missing
 uv run ruff format --check && uv run ruff check
 ```
 
@@ -298,7 +325,7 @@ print(api.get_result("demo-1")["final_answer"])
 │   ├── scenarios.jsonl          evaluation and demo scenarios with gold answers
 │   ├── run_eval.py              runs the scenarios on one model and scores them
 │   ├── scoring.py               checks and metrics (pure functions)
-│   ├── faithfulness.py          RAGAS faithfulness with a local judge
+│   ├── ragas_eval.py            RAGAS metrics with a local judge (answers and retriever)
 │   ├── report.py                comparison table of all evaluated models
 │   └── results/                 per-model results and report.md
 ├── scripts/                     offline jobs: index build, fault-table draft, synthetic history, checks
@@ -315,13 +342,15 @@ print(api.get_result("demo-1")["final_answer"])
 
 ## 12. Limitations and future work
 
-- **A supervisor comment that names a step and a position** ("Check the air intake (step 4) before the fan belt") is not followed by either model (scenario S8); orders such as "do the coolant check first" are followed in every run.
+- **A supervisor comment that names a step and a position** ("Check the air intake (step 4) before the fan belt") is followed in 1 of 3 runs by `qwen3.8:27b` and never by `qwen2.5:7b` (S8); comments such as "do the coolant check first" or "skip the air cleaner check" are followed in every run.
 - **One diagnosis ranks a plausible cause above the history's answer:** for "GEN-03 fails to crank", `qwen3.8:27b` puts battery connections (linked to the open fan-belt work order) above the DEAD CRANK switch found twice in the history (E02).
-- **`qwen2.5:7b`** sometimes searches the manual with `k=1` or answers without calling a tool, and once handed off a history question; it is the fallback model, not the demo model.
-- **Symptom matching:** a sentence without the word "engine" ("GEN-01 stopped suddenly under load") scores 0.53, under the 0.55 threshold, and is handed off: a safe failure.
-- **Retrieval:** questions about a code (an NSN, a capacity in a table) rank low with vectors; figures are not extracted (captions only).
+- **`qwen2.5:7b`** sometimes answers a manual question without calling `search_manual` (M11, M12) or without citing the work package (M07), hands off the MTTR question at intake (Q11), ranks low coolant above the fan belt in 2 of 3 runs of the demo case (D1), and ignores "the DEAD CRANK switch (step 1) first" (C3); it is the fallback model, not the demo model.
+- **Not fully deterministic:** at temperature 0.1, `qwen3.8:27b` put contaminated fuel above the air cleaner in 1 of 3 runs of D2.
+- **Symptom matching:** a sentence without the word "engine" ("GEN-01 stopped suddenly under load") scores 0.53, under the 0.55 threshold, and is handed off although the manual covers it ("Engine stops suddenly."): a false hand-off, safe but not useful (S6, and calibration sentence S11).
+- **Retrieval:** questions about a code (an NSN, a capacity in a table) are missed in the top 3 (retrieval gold R11 and R12, context recall 0), so the agent answers that the manual gives no NSN for distilled water (M12) although WP 0022 does; figures are not extracted (captions only).
+- **Evaluation limits:** 39 scenarios and 3 runs each give rates with wide margins (one run is about 1 %); the RAGAS judge is the demo model itself; answer correctness penalises extra true details; the intake figures are optimistic because the threshold was set on the same 53 sentences; the gold answers come from the group, not from technicians.
 - **Data:** the history is synthetic, with planted patterns; oil top-ups use grade 15/40 (the lubrication order LO 9-6115-642-12 is not in the PDF); five fault steps were set to operator level by hand (2.3, 9.3, 11.1, 18.3, 19.2).
-- **Latency:** a diagnosis takes about 45 s on `qwen3.8:27b`; reusing the prompt cache for the hypotheses call could save about 10 s (measured, not implemented).
+- **Latency:** a diagnosis takes 35 to 45 s on `qwen3.8:27b` (up to 56 s); reusing the prompt cache for the hypotheses call could save about 10 s (measured, not implemented).
 - **Scope:** one equipment type, synthetic history; editing a plan is supported by the API but not offered in the app; no MCP server.
 
 ## 13. AI usage
@@ -341,11 +370,11 @@ The canvas submitted at EDT1, with the fields updated to the delivered system.
 | 3 | Target user | A maintenance technician on a site that operates a fleet of 6 diesel generator sets (MEP-803A, 10 kW), and the maintenance supervisor who approves work orders. |
 | 4 | Problem and current pain | When a generator fails, the technician must search a long technical manual (22 work packages) and the incident history of that machine to find the probable cause and the repair procedure. This is slow (scenario assumption: 30–60 min per breakdown, several breakdowns per week across the fleet), depends on senior technicians' memory of past failures, and produces inconsistent, poorly documented work orders. |
 | 5 | What the agent does, in 3 sentences | The technician describes a symptom on a given machine, or asks about its history or the manual; the agent searches the manual and the history of that machine to rank the most probable causes, with citations (work package, page, past incidents). It then plans the intervention from the manual's procedures, checks parts availability and safety warnings, and sets a priority and a duration from past repairs. The supervisor approves, rejects with a comment or cancels the plan, and only an approval creates the work order; when the request is outside the manual or evidence is missing, the agent hands the case off to an expert instead of guessing. |
-| 6 | Success criterion (metric and target) | On a hand-written test set of ~20 scenarios with expected answers: **diagnosis top-1 accuracy ≥ 70 % and top-3 ≥ 90 %**; retrieval **hit@3 ≥ 80 %**; RAGAS **faithfulness ≥ 0.8**; **100 %** of out-of-manual cases handed off to an expert; **100 %** of work orders created only after human approval. **Measured on 26 scenarios with `qwen3.8:27b`:** 93 % / 100 %, 83 %, 0.92, 100 %, 100 % ([§7](#7-evaluation-and-results)). |
+| 6 | Success criterion (metric and target) | On a hand-written test set of ~20 scenarios with expected answers: **diagnosis top-1 accuracy ≥ 70 % and top-3 ≥ 90 %**; retrieval **hit@3 ≥ 80 %**; RAGAS **faithfulness ≥ 0.8**; **100 %** of out-of-manual cases handed off to an expert; **100 %** of work orders created only after human approval. **Measured on 39 scenarios × 3 runs with `qwen3.8:27b`:** 90 % / 100 %, 83 %, 0.94, 100 %, 100 % ([§7](#7-evaluation-and-results)). |
 | 7 | Architecture: orchestration and agentic patterns | **LangGraph StateGraph**, 10 nodes. `intake` (LLM, structured output, checked in code) → `diagnose_agent` ⇄ `diagnose_tools` (**ReAct** loop, max 6 tool calls; questions are answered here) → `planner` (steps built in code from the fault table, ordered by the LLM) → `executor` (code, one step at a time) → `validate` (code checks) → `human_approval` (`interrupt()`) → `create_work_order` → `respond`. Patterns: **ReAct** for diagnosis, **Plan-and-Execute** for the intervention, **human-in-the-loop** before the only irreversible action. Safe exit `handoff_to_expert` when the machine or the malfunction is unknown, the request is out of scope, no evidence is found, or the plan fails or is rejected twice. State persisted by a SQLite checkpointer (`thread_id`). |
 | 8 | Tools: name, input, output, one line each | `search_manual(query, k)` → top-k manual chunks with work package, pages and type (hybrid BM25 + vector, ChromaDB) <br>`lookup_fault_table(symptom_id)` → test/inspection steps, corrective actions, the cause tested by each step, its parts and maintenance level, with work package and page (`faults.csv`) <br>`query_incidents(asset_id, symptom_id?, since?, limit?)` → past incidents of the machine (parameterised SQL on SQLite) <br>`asset_stats(asset_id, window_days)` → failures per symptom, MTBF, MTTR, last intervention, repeat-failure flag, open incidents (pandas) <br>`check_parts(parts)` → stock and lead time per item (`inventory.csv`), called in code <br>`save_work_order(state)` → `work_orders/WO-xxxx.md` + DB row; **called only by the `create_work_order` node, after approval** |
-| 9 | Data sources: access, size, licence, personal data | **TM 9-6115-642-10** (US Army operator's manual, generator set MEP-803A/813A, 2010): public PDF, 22 work packages, EN; "Distribution Statement A: approved for public release; distribution is unlimited" (US federal work, public domain). <br>**faults.csv**: the 19 malfunctions of the troubleshooting index (WP 0008) and their 51 steps (WP 0009), checked by hand against the PDF. <br>**assets.csv**: 6 fictitious generators `GEN-01`…`GEN-06`. <br>**incidents.db**: 129 synthetic records over 2 years (88 corrective + 41 preventive), generated by a seeded script; symptom descriptions written by hand in technician language, never naming the cause. <br>**inventory.csv**: items from the manual's lists (WP 0020–0022) with fictitious quantities. <br>**Evaluation set**: 26 scenarios written by hand from the manual and the history, never generated by the model under test, checked by the group. <br>Personal data: none (fictitious machines, pseudonymous technicians). Confidential data: none. |
+| 9 | Data sources: access, size, licence, personal data | **TM 9-6115-642-10** (US Army operator's manual, generator set MEP-803A/813A, 2010): public PDF, 22 work packages, EN; "Distribution Statement A: approved for public release; distribution is unlimited" (US federal work, public domain). <br>**faults.csv**: the 19 malfunctions of the troubleshooting index (WP 0008) and their 51 steps (WP 0009), checked by hand against the PDF. <br>**assets.csv**: 6 fictitious generators `GEN-01`…`GEN-06`. <br>**incidents.db**: 129 synthetic records over 2 years (88 corrective + 41 preventive), generated by a seeded script; symptom descriptions written by hand in technician language, never naming the cause. <br>**inventory.csv**: items from the manual's lists (WP 0020–0022) with fictitious quantities. <br>**Evaluation set**: 39 scenarios written by hand from the manual and the history, never generated by the model under test, checked by the group. <br>Personal data: none (fictitious machines, pseudonymous technicians). Confidential data: none. |
 | 10 | Human approval point: which action, who approves | Writing the work order (`create_work_order`): it is the official, irreversible record and commits parts and technician time. Approved by the **maintenance supervisor** in the Streamlit approval panel, via `interrupt()` + `Command(resume=...)`: **approve**, **reject with a comment** (plan revised; a second rejection hands off) or **cancel**; **edit** (re-validated) is available through the API. |
-| 11 | LLM and stack choices, with any change from the defaults | **LLM:** `qwen3.8:27b` via Ollama on our strongest laptop (M5 Pro, 48 GB) for the demo; `qwen2.5:7b` on the other laptops; built-in reasoning off. The model name is an environment variable; change justified by more reliable multi-step tool calls, and both models are compared in the evaluation. **Embeddings:** `nomic-embed-text` (manual in English). **Retrieval:** ChromaDB persistent + BM25 hybrid (exact control and part names). **Structured data:** SQLite + pandas. **Orchestration:** LangGraph. **HITL:** `interrupt()` + SQLite checkpointer. **Packaging:** Python 3.12 with `uv`. **Evaluation:** accuracy on labelled scenarios + RAGAS faithfulness with a local judge. **Observability:** LangSmith (all data public or synthetic). **Interface:** Streamlit. No cloud LLM API. |
+| 11 | LLM and stack choices, with any change from the defaults | **LLM:** `qwen3.8:27b` via Ollama on our strongest laptop (M5 Pro, 48 GB) for the demo; `qwen2.5:7b` on the other laptops; built-in reasoning off. The model name is an environment variable; change justified by more reliable multi-step tool calls, and both models are compared in the evaluation. **Embeddings:** `nomic-embed-text` (manual in English). **Retrieval:** ChromaDB persistent + BM25 hybrid (exact control and part names). **Structured data:** SQLite + pandas. **Orchestration:** LangGraph. **HITL:** `interrupt()` + SQLite checkpointer. **Packaging:** Python 3.12 with `uv`. **Evaluation:** accuracy, hand-off precision and recall, comment adherence and stability on labelled scenarios run 3 times, + RAGAS (faithfulness, answer relevancy and correctness, context precision and recall) with a local judge. **Observability:** LangSmith (all data public or synthetic). **Interface:** Streamlit. No cloud LLM API. |
 | 12 | Top 3 risks and fallback plan | 1. **Noisy PDF extraction** (tables linearised, figures reduced to captions) → structural chunking by work package, troubleshooting tables transcribed into `faults.csv`, acceptance test (hit@3 83 % on 12 known questions). <br>2. **Unreliable or slow tool calling with a local model** → deterministic nodes in code (executor, validate, routing), strict tool schemas, call and token limits; fallback model `qwen2.5:7b`, evaluated too. <br>3. **Scope too large (level-3 topic) / circular evaluation on synthetic data** → one equipment only; gold answers written by hand and computed with pandas, planted patterns known in advance, out-of-manual cases. |
 | 13 | Demo scenario for December 9, in 3 steps | 1. In Streamlit, the technician writes *"GEN-03 is overheating again, temperature light after 2 h under load"*; the timeline and the graph show each node live, and the agent ranks the loose fan belt first (open WO-0115, three coolant top-ups) and pauses with its plan. <br>2. The supervisor rejects with *"Do the coolant check first, the operator can do it now."*; the agent revises the plan, then the supervisor approves → `WO-0130.md` is created. <br>3. A history question, two hand-offs (an absurd request and a broken door latch) and a second diagnosis (GEN-05) show the other routes; the LangSmith trace and the evaluation table close the demo. |

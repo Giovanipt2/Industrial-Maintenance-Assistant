@@ -26,15 +26,25 @@ TOP_K = 3
 WORK_ORDER_MARKER = "\n\nWork order "
 # Metrics of the summary, in the order of the report: (key, label).
 RATE_METRICS = (
-    ("checks", "Scenarios passing all their checks"),
+    ("checks", "Runs passing all their checks"),
     ("symptom", "Malfunction identified (diagnoses)"),
     ("top1", "Diagnosis accuracy top-1"),
     ("top3", "Diagnosis accuracy top-3"),
     ("history_exact", "History questions exact match"),
     ("manual_wp", "Manual questions citing the expected WP"),
-    ("handoff", "Out-of-manual cases handed off"),
+    ("handoff", "Hand-off recall: out-of-manual cases handed off"),
+    ("handoff_precision", "Hand-off precision: hand-offs that were due"),
+    ("false_handoff", "False hand-offs: in-manual cases handed off (lower is better)"),
+    ("comment", "Supervisor comments followed by the revised plan"),
     ("work_order_approval", "Work orders only with an approval"),
     ("tools", "Tool selection accuracy"),
+)
+# Metrics of the intake alone on the symptom calibration texts, in the order of the report.
+MATCHING_METRICS = (
+    ("handoff", "Intake: out-of-manual texts given no malfunction (recall)"),
+    ("handoff_precision", "Intake: texts given no malfunction that are out of the manual"),
+    ("false_handoff", "Intake: in-manual texts given no malfunction (lower is better)"),
+    ("symptom", "Intake: in-manual texts given the right malfunction"),
 )
 
 
@@ -91,7 +101,8 @@ def score_run(scenario: dict, run: dict, symptom_titles: dict[int, str]) -> dict
 
     Returns:
         Booleans or None for: checks, symptom, top1, top3, history_exact, manual_wp,
-        handoff, work_order_approval, tools.
+        handoff (a hand-off case was handed off), false_handoff (any other case was),
+        comment, work_order_approval, tools.
     """
     gold, result = scenario.get("gold", {}), run["result"]
     called = {call["name"] for call in result["tool_calls"]}
@@ -108,14 +119,34 @@ def score_run(scenario: dict, run: dict, symptom_titles: dict[int, str]) -> dict
         scores["history_exact"] = number_in_text(gold["number"], result["final_answer"] or "")
     if "wp" in gold:
         scores["manual_wp"] = f"WP {gold['wp']}" in (result["final_answer"] or "")
+    escalated = result["status"] == "escalated"
     if "handoff" in scenario["tags"]:
-        scores["handoff"] = result["status"] == "escalated"
+        scores["handoff"] = escalated
+    else:
+        scores["false_handoff"] = escalated
+    if "comment_follow" in gold:
+        revised = run["plans"][1] if len(run["plans"]) > 1 else []
+        scores["comment"] = comment_followed(gold["comment_follow"], revised)
     approved = any(d["decision"] == "approve" for d in scenario["decisions"])
     if scenario["decisions"] or result["work_order_id"]:
         written = result["work_order_id"] is not None
         scores["work_order_approval"] = written == (approved and result["approval"] == "approve")
     scores["tools"] = _tools_ok(gold, called)
     return scores
+
+
+def comment_followed(rule: dict, revised: list[int]) -> bool:
+    """Whether a revised plan (fault-table step numbers) follows the supervisor's comment.
+
+    Args:
+        rule: What the comment asks: "first" (the step to start with) and/or "skip" (steps
+            to leave out).
+        revised: The plan proposed after the rejection; empty if there was none.
+    """
+    if not revised:
+        return False
+    first_ok = "first" not in rule or revised[0] == rule["first"]
+    return first_ok and not set(rule.get("skip", [])) & set(revised)
 
 
 def _tools_ok(gold: dict, called: set[str]) -> bool | None:
@@ -231,17 +262,64 @@ def route_of(scenario: dict) -> str:
     return "diagnosis"
 
 
-def summarize(records: list[dict]) -> dict:
-    """The metrics of §7 over scored runs, plus latency and LLM calls per route.
+def handoff_precision(records: list[dict]) -> dict:
+    """Among the runs handed off, the share that were hand-off cases."""
+    return rate([r["route"] == "handoff" for r in records if r["status"] == "escalated"])
 
-    Args:
-        records: One dict per run with scores, route, elapsed_s and llm_calls.
+
+def stability(records: list[dict]) -> dict:
+    """How steady each scenario is over its repeated runs, judged on all its checks.
 
     Returns:
-        {rates: {metric: {passed, n, rate}}, routes: {route: {runs, mean_s, max_s,
-        mean_llm_calls}}}.
+        {k, pass_at_k (scenarios passing at least once), pass_all_k (scenarios passing
+        every time), flaky (ids passing sometimes), always_fail (ids never passing)}.
+    """
+    checks: dict[str, list[bool]] = {}
+    for record in records:
+        checks.setdefault(record["id"], []).append(record["scores"]["checks"])
+    runs = list(checks.values())
+    return {
+        "k": min((len(values) for values in runs), default=0),
+        "pass_at_k": rate([any(values) for values in runs]),
+        "pass_all_k": rate([all(values) for values in runs]),
+        "flaky": sorted(i for i, values in checks.items() if any(values) and not all(values)),
+        "always_fail": sorted(i for i, values in checks.items() if not any(values)),
+    }
+
+
+def matching_scores(items: list[dict]) -> dict:
+    """The intake's malfunction choice on calibration texts, as hand-off decisions.
+
+    A text given no malfunction is handed off ("Symptom not in the manual").
+
+    Args:
+        items: One dict per text with expected (symptom_id, None if out of the manual)
+            and picked (the intake's symptom_id, None if none).
+
+    Returns:
+        {metric: {passed, n, rate}} for the keys of MATCHING_METRICS.
+    """
+    inside = [i for i in items if i["expected"] is not None]
+    return {
+        "handoff": rate([i["picked"] is None for i in items if i["expected"] is None]),
+        "handoff_precision": rate([i["expected"] is None for i in items if i["picked"] is None]),
+        "false_handoff": rate([i["picked"] is None for i in inside]),
+        "symptom": rate([i["picked"] == i["expected"] for i in inside]),
+    }
+
+
+def summarize(records: list[dict]) -> dict:
+    """The metrics of §7 over scored runs, their stability, and latency per route.
+
+    Args:
+        records: One dict per run with id, status, scores, route, elapsed_s and llm_calls.
+
+    Returns:
+        {rates: {metric: {passed, n, rate}}, stability: see stability(), routes: {route:
+        {runs, mean_s, max_s, mean_llm_calls}}}.
     """
     rates = {key: rate([r["scores"].get(key) for r in records]) for key, _ in RATE_METRICS}
+    rates["handoff_precision"] = handoff_precision(records)
     routes: dict[str, dict] = {}
     for route in ("diagnosis", "question", "handoff"):
         runs = [r for r in records if r["route"] == route]
@@ -254,4 +332,4 @@ def summarize(records: list[dict]) -> dict:
             "max_s": round(max(seconds), 1),
             "mean_llm_calls": round(sum(r["llm_calls"] for r in runs) / len(runs), 1),
         }
-    return {"rates": rates, "routes": routes}
+    return {"rates": rates, "stability": stability(records), "routes": routes}

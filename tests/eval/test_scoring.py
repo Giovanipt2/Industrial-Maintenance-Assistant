@@ -4,13 +4,16 @@ import json
 from pathlib import Path
 
 from scoring import (
+    comment_followed,
     evidence_texts,
     llm_text,
+    matching_scores,
     number_in_text,
     rate,
     retrieval_hit,
     run_facts,
     score_run,
+    stability,
     summarize,
 )
 
@@ -29,6 +32,7 @@ GOLD_KEYS = {
     "number",
     "wp",
     "reference",
+    "comment_follow",
 }
 
 
@@ -76,6 +80,7 @@ def test_diagnosis_scores_top1_top3_tools_and_the_approved_work_order() -> None:
         "symptom": True,
         "top1": True,
         "top3": True,
+        "false_handoff": False,
         "work_order_approval": True,
         "tools": True,
     }
@@ -163,7 +168,16 @@ def test_retrieval_hit_rate_and_summary() -> None:
     assert retrieval_hit(chunks, "0015", [106]) == {"wp": True, "page": True}
     assert retrieval_hit(chunks, "0013", [102]) == {"wp": False, "page": False}
     assert rate([True, False, None]) == {"passed": 1, "n": 2, "rate": 0.5}
-    records = [{"route": "diagnosis", "scores": {"top1": True}, "elapsed_s": 40.0, "llm_calls": 8}]
+    records = [
+        {
+            "id": "E01",
+            "status": "completed",
+            "route": "diagnosis",
+            "scores": {"checks": True, "top1": True},
+            "elapsed_s": 40.0,
+            "llm_calls": 8,
+        }
+    ]
     summary = summarize(records)
     assert summary["rates"]["top1"]["rate"] == 1.0 and summary["rates"]["handoff"]["n"] == 0
     assert summary["routes"] == {
@@ -191,6 +205,10 @@ def test_scenario_gold_answers_match_the_manual_and_the_history_facts() -> None:
             assert gold["cause_step"] in steps, item["id"]
         if "fact" in gold:
             assert gold["number"] == facts[gold["fact"]]["answer"], item["id"]
+        if "comment_follow" in gold:
+            steps = {step["step"] for step in lookup_fault_table(gold["symptom_id"])}
+            rule = gold["comment_follow"]
+            assert {rule.get("first"), *rule.get("skip", [])} - {None} <= steps, item["id"]
 
 
 def test_run_facts_give_the_judge_the_request_hypotheses_and_plan() -> None:
@@ -220,3 +238,70 @@ def test_run_facts_give_the_judge_the_request_hypotheses_and_plan() -> None:
         "Manual: WP 0009 p. 77.",
     ]
     assert run_facts(result(status="answered"), "question") == []
+
+
+def test_a_comment_is_followed_when_the_revised_plan_starts_or_skips_as_asked() -> None:
+    assert comment_followed({"first": 2}, [2, 5, 4])
+    assert not comment_followed({"first": 4}, [5, 4])
+    assert comment_followed({"skip": [1]}, [2, 3])
+    assert not comment_followed({"skip": [1]}, [2, 1])
+    assert not comment_followed({"first": 2}, [])
+    rejected = scenario(
+        decisions=[{"decision": "reject", "comment": "Coolant first."}, {"decision": "approve"}],
+        gold={"comment_follow": {"first": 2}},
+    )
+    run = {"result": result(), "failures": [], "plans": [[5, 2, 4], [2, 5, 4]]}
+    assert score_run(rejected, run, TITLES)["comment"] is True
+
+
+def test_hand_off_precision_counts_false_hand_offs_of_in_manual_cases() -> None:
+    def run(scenario_id: str, route: str, status: str, **scores: bool) -> dict:
+        return {
+            "id": scenario_id,
+            "route": route,
+            "status": status,
+            "scores": {"checks": True, **scores},
+            "elapsed_s": 1.0,
+            "llm_calls": 1,
+        }
+
+    records = [
+        run("D5a", "handoff", "escalated", handoff=True),
+        run("S7", "handoff", "completed", handoff=False),
+        run("S6", "diagnosis", "escalated", false_handoff=True),
+        run("E01", "diagnosis", "completed", false_handoff=False),
+    ]
+    rates = summarize(records)["rates"]
+    assert rates["handoff"] == {"passed": 1, "n": 2, "rate": 0.5}
+    assert rates["handoff_precision"] == {"passed": 1, "n": 2, "rate": 0.5}
+    assert rates["false_handoff"] == {"passed": 1, "n": 2, "rate": 0.5}
+
+
+def test_stability_tells_steady_flaky_and_failing_scenarios_apart() -> None:
+    def runs(scenario_id: str, *checks: bool) -> list[dict]:
+        return [{"id": scenario_id, "scores": {"checks": value}} for value in checks]
+
+    stable = stability(
+        runs("D1", True, True, True)
+        + runs("E02", True, False, True)
+        + runs("S8", False, False, False)
+    )
+    assert stable["k"] == 3
+    assert stable["pass_at_k"] == {"passed": 2, "n": 3, "rate": 0.667}
+    assert stable["pass_all_k"] == {"passed": 1, "n": 3, "rate": 0.333}
+    assert (stable["flaky"], stable["always_fail"]) == (["E02"], ["S8"])
+
+
+def test_intake_matching_scores_read_no_malfunction_as_a_hand_off() -> None:
+    items = [
+        {"id": "S01", "expected": 1, "picked": 1},
+        {"id": "S02", "expected": 1, "picked": None},
+        {"id": "S03", "expected": 2, "picked": 1},
+        {"id": "S44", "expected": None, "picked": None},
+        {"id": "S45", "expected": None, "picked": 4},
+    ]
+    scores = matching_scores(items)
+    assert scores["handoff"] == {"passed": 1, "n": 2, "rate": 0.5}
+    assert scores["handoff_precision"] == {"passed": 1, "n": 2, "rate": 0.5}
+    assert scores["false_handoff"] == {"passed": 1, "n": 3, "rate": 0.333}
+    assert scores["symptom"] == {"passed": 1, "n": 3, "rate": 0.333}
