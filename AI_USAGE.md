@@ -27,7 +27,7 @@ Sections marked **[Name]** are written by each member for their own work.
 | **Streamlit's `developing-with-streamlit` agent skill** | Shipped with Streamlit 1.67 | Giovani (through Claude Code) | Guidance for the app fixes: `st.table`, live text input, scrolling containers, testing the running app |
 | **[Abdelbasset El Hamrit — to be filled]** | | Abdelbasset | |
 | **Claude Code** | Claude Opus 5.5 | Yanis | A PowerPoint file with the layout of the presentation and its graph figures, imported into Canva, to save time on the formatting of the slides |
-| **Gemini AI (Free Version)** |  Dhruv  | For understanding purpose , for idea validation in taking design decisions and for the structure of,and to get help in creating slides.
+| **Gemini AI** | Free version | Dhruv | Understanding concepts, validating design ideas, helping with design decisions, and structuring/creating presentation slides |
 
 Local models also appear *inside* the system, not as development tools: `qwen3.8:27b` and `qwen2.5:7b` run the agent through Ollama, `nomic-embed-text` makes the embeddings, and `qwen3.8:27b` is the judge of the RAGAS faithfulness metric. Once, `qwen3.8:27b` was tried as a writing aid for the synthetic symptom texts; that use was rejected ([§4](#4-kept-changed-or-rejected)).
 
@@ -48,15 +48,13 @@ Local models also appear *inside* the system, not as development tools: `qwen3.8
 
 **Writing.** Reports and explanations came from Claude Code during the work, and they were reviewed by the group members. The README, the project definition, the data-layer guide and this declaration were drafted by Claude Code from the logs and the EDT1 brief, then reviewed and corrected by Giovani. **[Other members — writing, to be filled]**
 
-<<<<<<< HEAD
+
 **Slides.** Yanis first defined the content and the sections of the slides, and checked that the whole project was well covered by them. Only then, in order to save time on the formatting of the slides, Yanis used Claude Code (Claude Opus 5.5) to produce a PowerPoint file with that structure and the graph figures, imported into Canva: the AI handled the form, not the content.
 
-**Self-understanding SLides, Slides** Dhruv used Gemini AI (free version) to create a basic structure for the Presentation Slides, and different ideations for what all to include in the Slides.
+**Self-understanding Slides (7 Dec).** Dhruv prepared self-understanding slides to support understanding and presentation preparation, and a group member used the Copilot SDK in VS Code to draft an Overleaf Beamer presentation from the project documentation just for self-understanding, diagrams, and evaluation results. The requested direction was an intuitive problem-to-solution story, a staged walkthrough of the agent graph, and a node-by-node GEN-03 example, without organizing the slides around course notebook numbers.
 
 **[Abdelbasset — tools and approach for the presentation, to be filled]**
-=======
-**Self-understanding Slides (7 Dec).** A group member used the Copilot SDK in VS Code to draft an Overleaf Beamer presentation from the project documentation just for self-understanding, diagrams, and evaluation results. The requested direction was an intuitive problem-to-solution story, a staged walkthrough of the agent graph, and a node-by-node GEN-03 example, without organizing the slides around course notebook numbers. 
->>>>>>> 8f3923e (Document evaluation metrics in AI usage)
+
 
 ## 3. Key prompts
 
@@ -131,7 +129,9 @@ The Git history has two authors for Giovani ("Giovani" and "Giovani Mambrim Leme
 
 **Yanis Blot--El Mazouzi.** For the presentation, I first defined the content and the sections of the slides myself, and took time to check that the whole project was well covered by my slide sections. Only then, in order to save time on the formatting of the slides, I used Claude Code to produce a PowerPoint file with that structure and the graph figures, which I imported into Canva: the AI handled the form, not the content.
 
+
 **Dhruv Gupta.** First in the start of the project, I thought about various evaluation metrics for our agent, and also worked on the architecture structure of our Agent. Built some slides 'self-understanding-presentation' ,just for helping ourselves for presentation. Apart from this helped in making the presentation, and taking vital design decisions. I have used Gemini AI (free version!!!) time to time, for understanding and cross-validation puposes.  
+
 
 ---
 
