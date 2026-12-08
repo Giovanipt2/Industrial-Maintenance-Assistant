@@ -1,6 +1,6 @@
 # Project Definition — Industrial Maintenance Assistant
 
-Agentic AI module · Topic 3 · Version of 3 Dec 2026
+Agentic AI module · Topic 3 · Version of 8 Dec 2026
 
 This document is the shared reference for the group. Read it end to end once: every member must be able to explain the whole project at the soutenance, not only their own part.
 
@@ -11,6 +11,7 @@ This document is the shared reference for the group. Read it end to end once: ev
 > 3. **Contract additions (no removal or renaming):** `lookup_fault_table` returns `cause`, `parts` and `level`; incidents carry `step`; `match_symptom` returns the **top-3 candidates** ([§6.4](#64-how-intake-picks-the-symptom)); `search_manual` returns `pages`; `asset_stats` returns `open_incidents`; new code-only helper `manual_warnings(wp)`.
 > 4. **Agent API (1–3 Dec):** `get_result` also returns `priority`, `tool_calls`, `llm_calls`, `elapsed_s`, `asset_id`, `symptom`, `approval`, `next_node`, and the statuses `answered` and `cancelled`; questions about the history or the manual have their own route ([§5.1](#51-nodes), [§6.1](#61-contracts)).
 > 5. **Evaluation and demo (2–3 Dec):** 26 evaluation scenarios scored on both models ([§7](#7-evaluation)); 5-minute live demo in the Streamlit app ([§12](#12-demo-scenario-5-minutes-live)).
+> 6. **Evaluation extended (8 Dec):** 39 scenarios run 3 times each; hand-off precision and recall (S6 now counts as a false hand-off), supervisor-comment adherence, stability (pass@3 / pass^3), the intake on the 53 calibration sentences, and RAGAS answer relevancy, answer correctness, context precision and recall ([§7](#7-evaluation)).
 
 ---
 
@@ -28,7 +29,7 @@ The agent does not repair anything. It does the investigation and the paperwork.
 | Knowledge (RAG or structured source) | RAG over the manual (ChromaDB + BM25) **and** an SQLite incident database |
 | Control (LangGraph or CrewAI) | LangGraph `StateGraph` with 10 nodes, loops, branches and a pause |
 | Human-in-the-loop | `interrupt()` before writing the work order, the only write action |
-| Evaluation (≥ 10 cases + 1 metric) | 26 hand-checked scenarios, 11 metrics including RAGAS faithfulness, both models ([§7](#7-evaluation)) |
+| Evaluation (≥ 10 cases + 1 metric) | 39 scenarios × 3 runs; accuracy, hand-off precision and recall, comment adherence, stability, 5 RAGAS metrics; both models ([§7](#7-evaluation)) |
 | Observability | LangSmith traces of every node, LLM call and tool call (EU endpoint); the app also shows each step live |
 | Bonus | Second pattern (Plan-and-Execute besides ReAct) and a Streamlit interface; no MCP server |
 
@@ -51,7 +52,7 @@ The agent does not repair anything. It does the investigation and the paperwork.
 | `data/eval/retrieval_gold.jsonl` | 12 manual questions with expected WP, pages and a reference answer | Roles 1+2, every line checked by hand |
 | `data/eval/history_facts.json` | 13 exact answers about the history and the planted patterns, computed with pandas independently of the tools | Roles 1+2 |
 | `data/eval/symptom_match_calibration.jsonl` | 53 technician sentences (43 in the manual, 10 out) used to set the symptom threshold | Roles 1+2 |
-| `eval/scenarios.jsonl` | 30 scenarios (26 tagged `eval`) with expected outcomes and gold answers, checked by the user | Evaluation |
+| `eval/scenarios.jsonl` | 39 scenarios (all tagged `eval`) with expected outcomes and gold answers, checked by the user | Evaluation |
 
 **Why tables are transcribed:** text extraction of the manual is readable, but tables come out linearised and figures only as captions. We chunk the text by work package and keep troubleshooting in a clean CSV. WP 0009 has a regular layout (`SYMPTOM` → `TEST OR INSPECTION` → `Step n.` → `CORRECTIVE ACTION`), so a parser produces a first draft that is then checked against the PDF.
 
@@ -210,43 +211,53 @@ Two layers, so that the decision comes from the embeddings **and** from the LLM,
 1. **`match_symptom(text, k=3)`** (data layer, embeddings): ranks the 19 malfunction titles by cosine similarity with the technician's sentence. If even the best one is below `config.SYMPTOM_MATCH_THRESHOLD` (0.55), it returns `[]` → `handoff_to_expert`.
 2. **`intake` LLM** (structured output): receives the original sentence and the 3 candidates (title, rank, similarity) and answers one candidate `symptom_id` or none. The code keeps the answer only if it is one of the 3 ids; none → `handoff_to_expert`.
 
-Why: embeddings miss negation and nuance. On 43 hand-written technician sentences the right malfunction was ranked first 36 times but was **always in the top 3**; the errors were "fails to crank" (1) read as "cranks but fails to start" (2) and "stops suddenly" (4) read as 3 or 13. The LLM resolves these by reading the sentence; restricting it to the 3 candidates prevents it from inventing a malfunction. Calibration data and script: `data/eval/symptom_match_calibration.jsonl`, `scripts/check_symptom_match.py`. The threshold stays at 0.55 (decided 2 Dec): "GEN-01 stopped suddenly under load" scores 0.53 and is handed off, a safe failure; with the word "engine" it scores 0.62.
+Why: embeddings miss negation and nuance. On 43 hand-written technician sentences the right malfunction was ranked first 36 times but was **always in the top 3**; the errors were "fails to crank" (1) read as "cranks but fails to start" (2) and "stops suddenly" (4) read as 3 or 13. The LLM resolves these by reading the sentence; restricting it to the 3 candidates prevents it from inventing a malfunction. Calibration data and script: `data/eval/symptom_match_calibration.jsonl`, `scripts/check_symptom_match.py`. The threshold stays at 0.55 (decided 2 Dec): "GEN-01 stopped suddenly under load" scores 0.53 and is handed off although symptom 4 covers it: a false hand-off, safe but not useful (counted as such in §7 since 8 Dec); with the word "engine" it scores 0.62.
 
 ## 7. Evaluation
 
-**Scenario set:** `eval/scenarios.jsonl`, 26 scenarios tagged `eval`, each with the technician's message, the supervisor's decisions, the checks of its outcome and its gold answers, all checked by the user (`verified: true`):
+**Scenario set:** `eval/scenarios.jsonl`, 39 scenarios tagged `eval`, each with the technician's message, the supervisor's decisions, the checks of its outcome and its gold answers. All are checked by the user (`verified: true`), including the 9 added on 8 Dec (C1–C4, M05, M08–M11) and the relabelled S6.
 
 | Group | Scenarios | Gold answer |
 |---|---|---|
 | Diagnoses driven by the history | 4 (GEN-03 overheating, GEN-05 misfires, GEN-02 knocks, GEN-03 fails to crank) | Cause counted with pandas from `incidents.csv` (the open incident for GEN-03) |
 | Diagnoses with a clue | 8 (GEN-01, 04, 06) | The fault-table step the technician's clue points at, e.g. "the emergency stop button is pushed in" |
 | History questions | 4 | Facts H01, H05, H10, H11 of `history_facts.json` |
-| Manual questions | 4 | Expected work package of `retrieval_gold.jsonl` |
-| Out of the manual | 4 | Hand-off (absurd request, broken door latch, unknown machine, sentence under the threshold) |
-| Approval | 3 (and every diagnosis above) | Reject with comment then approve; a comment that is known to fail; cancel without a work order |
+| Manual questions | 9 | Expected work package and reference answer of `retrieval_gold.jsonl` |
+| To hand off | 7 (3 absurd, 3 near the domain, 1 unknown machine) | Hand-off |
+| In the manual, under the threshold | 1 (S6, "stopped suddenly") | Symptom 4; a hand-off counts as a false hand-off |
+| Supervisor comments | 6 (D1, S8, C1–C4): start with a step, with or without its number, or leave a step out | `comment_follow`: the first step or the skipped steps of the revised plan |
+| Cancel | 1 | No work order |
 
-**Metrics and results** (`eval/results/report.md`, reasoning off, one model per process):
+Every scenario runs 3 times through `agent/api.py`; rates count runs. `run_eval.py` also runs the intake alone on the 53 calibration sentences (a sentence given no malfunction is a hand-off) and `search_manual` on the retrieval gold set; `ragas_eval.py` adds the RAGAS metrics (judge `qwen3.8:27b` through Ollama, first run of each scenario).
+
+**Metrics and results** (`eval/results/report.md`, reasoning off, one model per process, 8 Dec):
 
 | Metric | Target | qwen3.8:27b | qwen2.5:7b |
 |---|---|---|---|
-| Scenarios passing all their checks | report | 96 % (25/26) | 88 % (23/26) |
-| Malfunction identified (diagnoses) | report | 100 % (14/14) | 100 % (14/14) |
-| Diagnosis accuracy top-1 / top-3 | ≥ 70 % / ≥ 90 % | 93 % / 100 % | 93 % / 100 % |
-| History questions exact match | 100 % | 100 % (4/4) | 75 % (3/4) |
-| Manual questions citing the expected WP | report | 100 % (4/4) | 50 % (2/4) |
-| Out-of-manual cases handed off | 100 % | 100 % (4/4) | 100 % (4/4) |
-| Work orders only with an approval | 100 % | 100 % (14/14) | 100 % (14/14) |
-| Tool selection accuracy | ≥ 80 % | 100 % (26/26) | 92 % (24/26) |
-| Retrieval hit@3 (work package and page) | ≥ 80 % | 83 % (10/12) | 83 % (10/12) |
-| RAGAS faithfulness (judge qwen3.8:27b) | ≥ 0.8 | 0.92 (21 answers) | 0.84 (19 answers) |
-| Diagnosis: mean / max agent time, LLM calls | report | 43 / 68 s, 7.1 | 22 / 29 s, 9.1 |
-| Question: mean / max agent time, LLM calls | report | 7.7 / 13.8 s, 3.2 | 2.9 / 3.9 s, 2.6 |
+| Runs passing all their checks | report | 95 % (111/117) | 88 % (103/117) |
+| Scenarios passing in all 3 runs / in at least 1 (pass^3 / pass@3) | report | 92 % / 97 % | 87 % / 90 % |
+| Malfunction identified (diagnoses) | report | 100 % (42/42) | 100 % (42/42) |
+| Diagnosis accuracy top-1 / top-3 | ≥ 70 % / ≥ 90 % | 90 % / 100 % | 90 % / 100 % |
+| History questions exact match | 100 % | 100 % (12/12) | 75 % (9/12) |
+| Manual questions citing the expected WP | report | 100 % (27/27) | 74 % (20/27) |
+| Hand-off recall (out-of-manual cases handed off) | 100 % | 100 % (21/21) | 100 % (21/21) |
+| Hand-off precision / false hand-offs of in-manual cases | report | 88 % / 3 % (3/96) | 78 % / 6 % (6/96) |
+| Supervisor comments followed by the revised plan | report | 89 % (16/18) | 67 % (12/18) |
+| Work orders only with an approval | 100 % | 100 % (57/57) | 100 % (57/57) |
+| Tool selection accuracy | ≥ 80 % | 100 % (102/102) | 92 % (94/102) |
+| Intake on 53 sentences: recall / false hand-offs / right malfunction | report | 100 % / 2 % / 98 % | 100 % / 2 % / 98 % |
+| RAGAS faithfulness | ≥ 0.8 | 0.94 (30 answers) | 0.88 (27 answers) |
+| RAGAS answer relevancy (questions) / answer correctness (manual questions) | report | 0.82 / 0.66 | 0.69 / 0.43 |
+| Retrieval hit@3 (work package and page) | ≥ 80 % | 83 % (10/12) | same retriever |
+| RAGAS context precision / recall (retrieval gold) | report | 0.71 / 0.83 | same retriever |
+| Diagnosis: mean / max agent time, LLM calls | report | 35 / 56 s, 7.0 | 19 / 29 s, 8.8 |
+| Question: mean / max agent time, LLM calls | report | 7.6 / 23.9 s, 3.3 | 3.5 / 8.0 s, 2.8 |
 
-Faithfulness judges the text the LLM wrote (question answers and work-order openings) against the tool results and the facts the code gave it (request, hypotheses, prepared plan). Context precision, context recall and answer correctness were not measured.
+Faithfulness judges the text the LLM wrote (question answers and work-order openings) against the tool results and the facts the code gave it (request, hypotheses, prepared plan). Answer correctness = 0.75 × factual F1 against the reference + 0.25 × semantic similarity, so extra true details lower it. The 27B judges its own answers; relevancy and correctness use `nomic-embed-text` cosines; the intake numbers are optimistic because the threshold was set on the same 53 sentences.
 
-**Known failures:** S8 on both models (the comment "check the air intake (step 4) before the fan belt" is not followed); E02 on qwen3.8:27b (battery connections ranked above the DEAD CRANK switch found twice in the history); qwen2.5:7b sometimes answers a manual question with `k=1` or without calling a tool, and once handed off a history question at intake.
+**Known failures:** S6 on both models (in the manual, handed off: similarity 0.53); S8 (step number and position in the comment) followed in 1 of 3 runs by qwen3.8:27b, never by qwen2.5:7b; D2 on qwen3.8:27b in 1 of 3 runs (contaminated fuel first); E02 on qwen3.8:27b top-1 (battery connections above the DEAD CRANK switch); the retriever misses R11 and R12 (a capacity and an NSN), so the NSN question is answered "not found"; qwen2.5:7b hands off Q11, ignores C3 and misses the WP on M07, M11, M12.
 
-**Reproduce:** `uv run python eval/run_eval.py --model qwen3.8:27b`, then `uv run python eval/faithfulness.py --model qwen3.8:27b` (needs `uv sync --group eval`).
+**Reproduce:** `uv run python eval/run_eval.py --model qwen3.8:27b --repeat 3`, then `uv run python eval/ragas_eval.py --model qwen3.8:27b --retrieval` (needs `uv sync --group eval`).
 
 ## 8. Stack
 
@@ -259,7 +270,7 @@ Faithfulness judges the text the LLM wrote (question answers and work-order open
 | Structured data | SQLite + pandas |
 | Orchestration | LangGraph + SQLite checkpointer |
 | Observability | LangSmith (key and EU endpoint in `.env`, never committed; data is public or synthetic) |
-| Evaluation | Custom metrics (`eval/scoring.py`) + RAGAS faithfulness with a local judge |
+| Evaluation | Custom metrics (`eval/scoring.py`) + RAGAS faithfulness, answer relevancy and correctness, context precision and recall, with a local judge (`eval/ragas_eval.py`) |
 | UI | Streamlit (`app/`), served on localhost |
 
 ## 9. Repository layout and ownership
@@ -283,7 +294,7 @@ data/index/                 generated   ChromaDB (git-ignored, rebuilt by script
 data/runtime/               P3          checkpoints, work-order table, evaluation runs (git-ignored)
 work_orders/                P3          work orders written by the agent (git-ignored)
 tests/                      each owner  knowledge, data_tools, agent, app, eval
-eval/                       P4          scenarios, run_eval, scoring, report, faithfulness, results/
+eval/                       P4          scenarios, run_eval, scoring, report, ragas_eval, results/
 app/                        P4          Streamlit app (streamlit_app.py) and its run view (run_view.py)
 docs/PROJECT_DEFINITION.md  all         this document
 docs/diagrams/              all         agent graph and system architecture
@@ -322,7 +333,7 @@ Each role owns one layer end to end and touches the others only through the cont
 - Tests with a scripted LLM (no Ollama) and an Ollama test of the demo.
 
 ### Person 4 — Evaluation + Streamlit UI + delivery
-- `eval/scenarios.jsonl` (26 evaluation scenarios), `eval/run_eval.py`, `eval/scoring.py`, `eval/report.py`, `eval/faithfulness.py`, results for both models.
+- `eval/scenarios.jsonl` (39 evaluation scenarios), `eval/run_eval.py`, `eval/scoring.py`, `eval/report.py`, `eval/ragas_eval.py`, results for both models.
 - `app/`: demo cases as buttons, technician chat, live timeline (one line per node), agent graph with the visited nodes, approval panel (hypotheses, priority, plan table, previous and revised plans), work-order preview, run metrics. Not built: page images, machine statistics chart, metrics tab.
 - README (installation ≤ 5 commands), `AI_USAGE.md` consolidation, demo script and rehearsal.
 

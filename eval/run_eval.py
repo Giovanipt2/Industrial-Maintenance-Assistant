@@ -3,9 +3,10 @@
 Each scenario of eval/scenarios.jsonl is a technician message, the supervisor's decisions
 at the approval pauses, the checks of its outcome and its gold answers. Runs go through the
 public agent API in a fresh runtime folder (data/runtime/eval/<model>/), so the real work
-orders are untouched. Results go to eval/results/<model>.json and eval/results/report.md;
-RAGAS faithfulness is added afterwards by eval/faithfulness.py. Needs Ollama; one model
-per process.
+orders are untouched. The intake alone is also run on the symptom calibration texts, and
+search_manual on the retrieval gold set. Results go to eval/results/<model>.json and
+eval/results/report.md; the RAGAS metrics are added afterwards by eval/ragas_eval.py.
+Needs Ollama; one model per process.
 """
 
 import argparse
@@ -18,10 +19,12 @@ from pathlib import Path
 import pandas as pd
 from report import RESULTS_DIR, write_report
 from scoring import (
+    MATCHING_METRICS,
     RATE_METRICS,
     check,
     evidence_texts,
     llm_text,
+    matching_scores,
     observe,
     rate,
     retrieval_hit,
@@ -32,11 +35,12 @@ from scoring import (
 )
 
 from industrial_maintenance_assistant import config
-from industrial_maintenance_assistant.agent import api
+from industrial_maintenance_assistant.agent import api, nodes
 from industrial_maintenance_assistant.knowledge.search import search_manual
 
 SCENARIOS_JSONL = Path(__file__).resolve().parent / "scenarios.jsonl"
 RETRIEVAL_GOLD = config.EVAL_DATA_DIR / "retrieval_gold.jsonl"
+SYMPTOM_CALIBRATION = config.EVAL_DATA_DIR / "symptom_match_calibration.jsonl"
 EVAL_RUNTIME_DIR = config.RUNTIME_DIR / "eval"
 SUPERVISOR = "M. Dupont"
 RETRIEVAL_K = 3
@@ -89,13 +93,14 @@ def run_scenario(scenario: dict, thread_id: str) -> dict:
     return {"result": api.get_result(thread_id), "plans": plans, "wall_s": wall_s}
 
 
-def record(scenario: dict, label: str, run: dict, titles: dict[int, str]) -> dict:
+def record(scenario: dict, repeat: int, run: dict, titles: dict[int, str]) -> dict:
     """What the results file keeps of one run: outcome, scores, timing and texts."""
     run["failures"] = check(scenario["expect"], observe(run))
     result = run["result"]
     return {
         "id": scenario["id"],
-        "label": label,
+        "label": run["label"],
+        "repeat": repeat,
         "route": route_of(scenario),
         "status": result["status"],
         "failures": run["failures"],
@@ -111,8 +116,21 @@ def record(scenario: dict, label: str, run: dict, titles: dict[int, str]) -> dic
         "work_order_id": result["work_order_id"],
         "question": scenario["message"],
         "answer": llm_text(result),
+        "reference": scenario.get("gold", {}).get("reference"),
         "contexts": evidence_texts(result["evidence"]) + run_facts(result, scenario["message"]),
     }
+
+
+def evaluate_symptom_matching() -> dict:
+    """Run the intake alone on the calibration texts and score its hand-off decisions.
+
+    The texts name no machine: only the malfunction picked (or none) is used.
+    """
+    items = []
+    for text in read_jsonl(SYMPTOM_CALIBRATION):
+        picked = nodes.intake({"request": text["text"]}).get("symptom_id")
+        items.append({"id": text["id"], "expected": text["expected_symptom_id"], "picked": picked})
+    return {**matching_scores(items), "texts": items}
 
 
 def evaluate_retrieval() -> dict:
@@ -142,17 +160,27 @@ def print_run(entry: dict) -> None:
         print(f"         ! {failure}")
 
 
-def print_summary(model: str, summary: dict, retrieval: dict) -> None:
+def print_rate(label: str, metric: dict) -> None:
+    """One metric line, skipped when it applies to no run."""
+    if metric["n"]:
+        print(f"  {label:<64} {metric['rate']:.0%} ({metric['passed']}/{metric['n']})")
+
+
+def print_summary(model: str, summary: dict, matching: dict, retrieval: dict) -> None:
     """Print the metrics of the run."""
     print(f"\n=== {model}")
     for key, label in RATE_METRICS:
-        metric = summary["rates"][key]
-        if metric["n"]:
-            print(f"  {label:<42} {metric['rate']:.0%} ({metric['passed']}/{metric['n']})")
+        print_rate(label, summary["rates"][key])
+    stable = summary["stability"]
+    print_rate(f"Scenarios passing in at least 1 of {stable['k']} runs", stable["pass_at_k"])
+    print_rate(f"Scenarios passing in all {stable['k']} runs", stable["pass_all_k"])
+    print(
+        f"  Flaky: {stable['flaky'] or 'none'}; always failing: {stable['always_fail'] or 'none'}"
+    )
+    for key, label in MATCHING_METRICS:
+        print_rate(label, matching[key])
     for kind in ("wp", "page"):
-        metric = retrieval[kind]
-        label = f"Retrieval hit@3 ({kind})"
-        print(f"  {label:<42} {metric['rate']:.0%} ({metric['passed']}/{metric['n']})")
+        print_rate(f"Retrieval hit@3 ({kind})", retrieval[kind])
     for route, values in summary["routes"].items():
         print(f"  {route:<10} {values}")
 
@@ -172,18 +200,22 @@ def main() -> None:
     for scenario in load_scenarios(args.tags, args.ids):
         for repeat in range(1, args.repeat + 1):
             label = scenario["id"] if args.repeat == 1 else f"{scenario['id']}#{repeat}"
-            entry = record(scenario, label, run_scenario(scenario, label), titles)
+            run = {**run_scenario(scenario, label), "label": label}
+            entry = record(scenario, repeat, run, titles)
             print_run(entry)
             entries.append(entry)
     summary = summarize(entries)
+    matching = evaluate_symptom_matching()
     retrieval = evaluate_retrieval()
-    print_summary(args.model, summary, retrieval)
+    print_summary(args.model, summary, matching, retrieval)
     results = {
         "model": args.model,
         "date": date.today().isoformat(),
         "as_of": config.AS_OF_DATE.isoformat(),
         "tags": args.tags,
+        "repeat": args.repeat,
         "summary": summary,
+        "matching": matching,
         "retrieval": retrieval,
         "runs": entries,
     }
