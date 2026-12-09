@@ -297,6 +297,7 @@ tests/                      each owner  knowledge, data_tools, agent, app, eval
 eval/                       P4          scenarios, run_eval, scoring, report, ragas_eval, results/
 app/                        P4          Streamlit app (streamlit_app.py) and its run view (run_view.py)
 docs/PROJECT_DEFINITION.md  all         this document
+slides/                     all         the defence slides (PDF)
 docs/diagrams/              all         agent graph and system architecture
 ```
 
