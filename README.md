@@ -4,7 +4,7 @@ An LLM agent that helps a maintenance technician diagnose a failure on a diesel 
 
 *Agentic AI module, IMT Mines Alès · Group 3 · Catalogue topic 3 (Industrial maintenance assistant)*
 
-**▶ [Demo](https://youtu.be/GQ6lSZmAP54)**
+**▶ [Demo](https://youtu.be/GQ6lSZmAP54)** · **🖥 [Slides (PDF)](slides/Industrial_Maintenance_Assistant_Slides.pdf)**
 
 ## Table of contents
 
@@ -329,6 +329,7 @@ print(api.get_result("demo-1")["final_answer"])
 │   ├── report.py                comparison table of all evaluated models
 │   └── results/                 per-model results and report.md
 ├── scripts/                     offline jobs: index build, fault-table draft, synthetic history, checks
+├── slides/                      the defence slides (PDF)
 ├── src/industrial_maintenance_assistant/
 │   ├── config.py                paths, models, thresholds, limits, reference date
 │   ├── knowledge/               PDF reading, chunking, hybrid index, search_manual, manual_warnings
